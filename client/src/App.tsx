@@ -52,9 +52,13 @@ export default function App() {
 
   return (
     <AppShell page={effectivePage} onNavigate={navigate}>
-      {effectivePage === 'studio' && <ScriptStudioPage onOpenBatch={() => navigate('batch')} />}
+      {effectivePage === 'studio' && (
+        <ScriptStudioPage onOpenBatch={() => navigate('batch')} onOpenCopilot={() => navigate('copilot')} />
+      )}
       {effectivePage === 'copilot' && <CopilotPage />}
-      {effectivePage === 'batch' && <BatchPage onOpenStudio={() => navigate('studio')} />}
+      {effectivePage === 'batch' && (
+        <BatchPage onOpenStudio={() => navigate('studio')} onOpenCopilot={() => navigate('copilot')} />
+      )}
       {effectivePage === 'accounts' && <AccountsPage />}
       {effectivePage === 'proxies' && <ProxiesPage />}
       {effectivePage === 'admin' && <AdminPage />}

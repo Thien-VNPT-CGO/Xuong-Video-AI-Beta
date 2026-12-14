@@ -16,6 +16,7 @@ Giao diện 100% tiếng Việt, theme **Modern Orange Studio** (cam `#FF6A00` �
 
 ### Xưởng kịch bản Muse AI (Script Studio)
 - **Nguồn duy nhất: Muse AI.** Không tích hợp Gemini, OpenAI, Claude, DeepSeek, Grok hay bất kỳ AI bên ngoài nào.
+- **Cần Muse API.** Muse hiện chưa mở API công khai, nên khi chưa cấu hình endpoint, màn hình hiển thị hướng dẫn dùng **Muse Copilot** — không sinh kịch bản giả, không gọi AI khác. Khi admin cấu hình `MUSE_SCRIPT_ENDPOINT`, công cụ tự bật lại đầy đủ.
 - Kịch bản được sinh bằng tài khoản Muse trong pool, đi qua proxy đã gán cho tài khoản đó.
 - Chế độ **Video** hoặc **Bộ ảnh**; N sản phẩm = N luồng kịch bản độc lập.
 - 2 / 3 / 5 / 8 / 10 cảnh mỗi luồng; mỗi cảnh có mô tả tiếng Việt, lời thoại và **prompt điện ảnh tiếng Anh** có thể sửa trực tiếp.
@@ -53,6 +54,7 @@ Giao diện 100% tiếng Việt, theme **Modern Orange Studio** (cam `#FF6A00` �
 - Playground gửi request thật và poll trạng thái job; nhật ký request (endpoint, latency, tài khoản, mã lỗi).
 
 ### Bảng chạy hàng loạt (Batch Runner)
+- **Cần Muse API** (chưa mở công khai). Khi thiếu cấu hình, màn hình hướng dẫn ghép video qua **Muse Copilot** thay vì tạo job giả.
 - Hàng đợi job realtime (WebSocket), giới hạn job song song.
 - Mỗi job được điều phối tới 1 tài khoản Muse + proxy riêng.
 - Render từng cảnh, tự retry, tự ghép 20–60 giây bằng FFmpeg, lấp khoảng lặng nếu thiếu tiếng.

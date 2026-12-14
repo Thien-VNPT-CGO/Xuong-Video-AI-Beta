@@ -33,6 +33,7 @@ import { useLocalStorage } from '../lib/hooks';
 import { useToast } from '../context/ToastContext';
 import type { MuseScriptStatus, ScriptGenerateResponse, ScriptStream } from '../types';
 import { Badge, Button, Card, CopyButton, EmptyState, Field, Modal, Segmented } from '../components/ui';
+import { MuseApiUnavailable } from '../components/MuseApiUnavailable';
 
 interface ProductDraft {
   id: string;
@@ -56,9 +57,16 @@ function escapeCsv(value: string): string {
   return `"${(value ?? '').replace(/"/g, '""')}"`;
 }
 
-export function ScriptStudioPage({ onOpenBatch }: { onOpenBatch: () => void }) {
+export function ScriptStudioPage({
+  onOpenBatch,
+  onOpenCopilot
+}: {
+  onOpenBatch: () => void;
+  onOpenCopilot: () => void;
+}) {
   const toast = useToast();
   const [museStatus, setMuseStatus] = useState<MuseScriptStatus | null>(null);
+  const [museError, setMuseError] = useState(false);
   const [checkingMuse, setCheckingMuse] = useState(false);
   const [mode, setMode] = useLocalStorage<'VIDEO' | 'PHOTO_SET'>('mt_studio_mode', 'VIDEO');
   const [topic, setTopic] = useLocalStorage('mt_studio_topic', '');
@@ -86,6 +94,7 @@ export function ScriptStudioPage({ onOpenBatch }: { onOpenBatch: () => void }) {
     try {
       const res = await api<MuseScriptStatus>('/scripts/muse-status');
       setMuseStatus(res);
+      setMuseError(false);
       if (notify) {
         if (res.ready) {
           toast.success(
@@ -100,6 +109,7 @@ export function ScriptStudioPage({ onOpenBatch }: { onOpenBatch: () => void }) {
         }
       }
     } catch (error) {
+      setMuseError(true);
       if (notify) {
         toast.error('Không kiểm tra được Muse AI', error instanceof Error ? error.message : 'Lỗi không xác định');
       }
@@ -331,6 +341,35 @@ export function ScriptStudioPage({ onOpenBatch }: { onOpenBatch: () => void }) {
   };
 
   const uploadsBusy = uploading !== null;
+
+  if (!museStatus && !museError) {
+    return (
+      <div className="muse-api-page">
+        <Card className="muse-api-hero" bodyClassName="muse-api-hero-body">
+          <div className="muse-api-hero-main">
+            <span className="muse-api-mark">
+              <Loader2 size={24} className="spin" />
+            </span>
+            <div>
+              <h2>Đang kiểm tra Muse AI…</h2>
+              <p>Xưởng Video AI đang đọc cấu hình Muse từ máy chủ.</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!museStatus?.configured) {
+    return (
+      <MuseApiUnavailable
+        feature="studio"
+        onOpenCopilot={onOpenCopilot}
+        onRefresh={() => void refreshMuseStatus(true)}
+        checking={checkingMuse}
+      />
+    );
+  }
 
   return (
     <div className="studio-page">

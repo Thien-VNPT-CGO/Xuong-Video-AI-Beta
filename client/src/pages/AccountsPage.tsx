@@ -637,7 +637,8 @@ export function AccountsPage() {
                   {isLifetimePlan ? (
                     <>
                       Gói <b>Vĩnh Viễn</b>: tài khoản Muse và proxy do <b>Admin quản lý & bảo hành vĩnh viễn</b>. Bạn chỉ
-                      cần đăng nhập Muse để dùng; tài khoản Admin cấp không thể sửa hoặc xóa.
+                      cần đăng nhập Muse để dùng; tài khoản Admin cấp không thể sửa hoặc xóa. Nếu chưa có thông tin
+                      đăng nhập, liên hệ Admin để được hỗ trợ.
                     </>
                   ) : (
                     <>
@@ -1432,6 +1433,15 @@ export function AccountsPage() {
                   <li>Tự đăng nhập Muse trong cửa sổ đó (email/mật khẩu hoặc OTP).</li>
                   <li>Sang trang <b>Copilot</b> để tạo prompt, gửi cho Muse, tải clip về và ghép video.</li>
                 </ol>
+                {authAccount.source === 'ADMIN' && (
+                  <div className="auth-note">
+                    <ShieldCheck size={14} />
+                    <span>
+                      Tài khoản này do <b>Admin cấp</b> và mật khẩu được ẩn. Nếu chưa có thông tin đăng nhập Muse,
+                      liên hệ Admin (<b>Zalo 0941 615 312</b>) để được hỗ trợ.
+                    </span>
+                  </div>
+                )}
                 <div className="muse-manual-actions">
                   <Button loading={authBusy} icon={<Globe size={15} />} onClick={() => void openMuseManualLogin()}>
                     Mở Muse để đăng nhập

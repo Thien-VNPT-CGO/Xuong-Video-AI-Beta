@@ -34,7 +34,8 @@ import { useApiData, useTicker } from '../lib/hooks';
 import { useRealtime } from '../context/RealtimeContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
-import type { BatchJobView, BatchSummary } from '../types';
+import type { BatchJobView, BatchSummary, MuseScriptStatus } from '../types';
+import { MuseApiUnavailable } from '../components/MuseApiUnavailable';
 import {
   Badge,
   Button,
@@ -57,7 +58,7 @@ const FILTERS = [
   { id: 'PAUSED', label: 'Tạm dừng' }
 ];
 
-export function BatchPage({ onOpenStudio }: { onOpenStudio: () => void }) {
+export function BatchPage({ onOpenStudio, onOpenCopilot }: { onOpenStudio: () => void; onOpenCopilot: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const { lastEvent } = useRealtime();
@@ -73,6 +74,8 @@ export function BatchPage({ onOpenStudio }: { onOpenStudio: () => void }) {
     '/batch?limit=200',
     { pollMs: 4000, deps: `batch-${version}` }
   );
+
+  const muse = useApiData<MuseScriptStatus>('/scripts/muse-status', { pollMs: 30000 });
 
   useEffect(() => {
     if (!lastEvent) return;
@@ -159,6 +162,35 @@ export function BatchPage({ onOpenStudio }: { onOpenStudio: () => void }) {
       setRetryAllBusy(false);
     }
   };
+
+  if (!muse.data && muse.loading) {
+    return (
+      <div className="muse-api-page">
+        <Card className="muse-api-hero" bodyClassName="muse-api-hero-body">
+          <div className="muse-api-hero-main">
+            <span className="muse-api-mark">
+              <Loader2 size={24} className="spin" />
+            </span>
+            <div>
+              <h2>Đang kiểm tra Muse AI…</h2>
+              <p>Xưởng Video AI đang đọc cấu hình Muse từ máy chủ.</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!muse.data?.configured) {
+    return (
+      <MuseApiUnavailable
+        feature="batch"
+        onOpenCopilot={onOpenCopilot}
+        onRefresh={muse.refresh}
+        checking={muse.loading}
+      />
+    );
+  }
 
   return (
     <div className="batch-page">

@@ -42,14 +42,21 @@ Màn hình chính hiển thị: gói đang dùng, số ngày còn lại, thời 
 - Khi Key hết hạn hoặc bị khóa, proxy Admin cấp sẽ tự thu hồi khỏi máy;
   tài khoản Muse bạn tự thêm vẫn giữ nguyên.
 
-## 4. Lần đầu sử dụng Muse AI
+## 4. Quy trình làm việc với Muse (Copilot)
+
+Muse hiện **không cung cấp API công khai**, nên hai mục **Xưởng Kịch Bản AI** và **Bảng Chạy Hàng Loạt**
+sẽ hiển thị hướng dẫn thay vì tự động tạo dữ liệu. Toàn bộ quy trình thật thực hiện qua **Muse Copilot**:
 
 1. Vào **Tài khoản Muse** → **Đăng nhập Muse** (đăng nhập thủ công trong cửa sổ trình duyệt của app).
-2. Vào **Muse Copilot** → tạo kịch bản, mở Muse, nhập clip, ghép và tải video.
-3. Nếu cần nhiều tài khoản, thêm từng tài khoản trong mục **Tài khoản Muse**.
+2. Vào **Muse Copilot** → nhập chủ đề & sản phẩm → **Soạn prompt** cho từng cảnh.
+3. Mở **Muse** từ Copilot → dán prompt, tạo clip trong Muse như bình thường.
+4. Clip tải về được đưa vào **kho clip** → xem trước → chọn clip → **Ghép video** → tải bản hoàn chỉnh.
 
-> App **không** tự đăng nhập Muse thay bạn và **không** dùng chế độ ẩn danh.
+> App **không** tự đăng nhập Muse thay bạn, **không** dùng chế độ ẩn danh và **không** dùng AI khác.
 > Trình duyệt luôn hiển thị để bạn kiểm soát.
+>
+> Tài khoản Muse do admin cấp (nhãn **Admin**) có mật khẩu ẩn. Nếu cần thông tin đăng nhập,
+> liên hệ admin để được hỗ trợ.
 
 ## 5. Sự cố thường gặp
 
@@ -60,7 +67,7 @@ Màn hình chính hiển thị: gói đang dùng, số ngày còn lại, thời 
 | `LICENSE_REVOKED` | Key bị khóa — liên hệ admin |
 | `LICENSE_SERVER_UNREACHABLE` | Kiểm tra mạng / tường lửa; app vẫn chạy offline tối đa 72 giờ |
 | `LICENSE_RECHECK_REQUIRED` | Quá 72 giờ không kết nối được máy chủ — mở mạng rồi mở lại app |
-| Kịch bản báo `503 MUSE_SCRIPT_NOT_CONFIGURED` | Chưa cấu hình Muse API — liên hệ admin |
+| Xưởng Kịch Bản / Chạy Hàng Loạt báo cần Muse API | Muse chưa có API công khai — dùng **Muse Copilot** theo hướng dẫn trong app |
 
 ## 6. Hỗ trợ
 
