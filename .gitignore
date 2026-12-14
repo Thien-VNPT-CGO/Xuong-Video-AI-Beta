@@ -1,0 +1,51 @@
+# ── Dependencies ──
+node_modules/
+
+# ── Build output ──
+client/dist/
+server/dist/
+release/
+*.tsbuildinfo
+
+# ── Database (SQLite) ──
+server/prisma/*.db
+server/prisma/*.db-journal
+server/prisma/*.db-wal
+server/prisma/*.db-shm
+!server/prisma/template.db
+
+# ── Secrets & môi trường ──
+server/.env
+server/.env.production
+server/.env.production.local
+server/.secrets.json
+.env
+.env.local
+*.pem
+*.key
+
+# ── Dữ liệu chạy thật (profile Copilot, upload, video, backup) ──
+server/data/
+server/media/*
+server/uploads/*
+!server/media/.gitkeep
+!server/uploads/.gitkeep
+backups/
+server/backups/
+
+# ── Binary lớn / công cụ tải ngoài ──
+vendor/ffmpeg/
+tools/*.exe
+tools/*.zip
+
+# ── Logs & OS ──
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# ── Editor ──
+.vscode/
+.idea/
+*.swp

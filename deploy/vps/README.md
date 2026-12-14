@@ -1,0 +1,133 @@
+# Triển khai máy chủ bản quyền trên VPS (Ubuntu/Debian)
+
+Mô hình: **VPS chỉ làm máy chủ bản quyền + Admin**. Khách cài app desktop, video/Copilot/FFmpeg chạy trên máy khách. Domain trỏ về VPS, HTTPS tự động bằng Caddy.
+
+## 1. Chọn VPS
+
+| Hạng mục | Tối thiểu | Khuyến nghị |
+| --- | --- | --- |
+| CPU | 1 vCPU | 1–2 vCPU |
+| RAM | 1 GB | 2 GB |
+| Ổ cứng | 10 GB SSD | 20 GB SSD |
+| Hệ điều hành | Ubuntu 22.04 / 24.04 | Ubuntu 24.04 LTS |
+| Băng thông | Không giới hạn | Không giới hạn |
+
+Máy chủ bản quyền rất nhẹ (Node + SQLite), không render video nên không cần cấu hình cao.
+
+## 2. Trỏ domain về VPS
+
+Đăng nhập [duckdns.org](https://www.duckdns.org), cập nhật `current ip` của `xuong-video-ai-beta` thành **IP VPS**.
+
+Hoặc dùng lệnh (thay `TOKEN`):
+
+```
+https://www.duckdns.org/update?domains=xuong-video-ai-beta&token=TOKEN&ip=IP_VPS
+```
+
+Kiểm tra từ máy Windows:
+
+```powershell
+Resolve-DnsName xuong-video-ai-beta.duckdns.org -Type A
+```
+
+Phải ra IP VPS. DNS DuckDNS thường cập nhật sau 1–2 phút.
+
+## 3. Đóng gói và upload
+
+Trên máy Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\vps\pack.ps1
+```
+
+Tạo `release\xuongvideo-vps.tar.gz`. Sau đó:
+
+```powershell
+scp release\xuongvideo-vps.tar.gz root@IP_VPS:/tmp/
+scp deploy\vps\install.sh root@IP_VPS:/tmp/
+ssh root@IP_VPS
+```
+
+## 4. Cài trên VPS
+
+```bash
+bash /tmp/install.sh xuong-video-ai-beta.duckdns.org
+```
+
+Script tự động:
+
+1. Cài Node.js 22, Caddy, sqlite3.
+2. Tạo user `xuongvideo`, giải nén vào `/opt/xuongvideo`.
+3. `npm ci --omit=dev` + tạo Prisma client cho Linux.
+4. Sinh `server/.env.production` với secret ngẫu nhiên, đặt `PUBLIC_BASE_URL=https://<domain>`.
+5. Tạo database `server/prisma/prod.db` từ mẫu.
+6. Đăng ký systemd `xuongvideo` (tự chạy lại khi lỗi/reboot).
+7. Cấu hình Caddy + chứng chỉ Let's Encrypt cho domain.
+8. Đặt cron sao lưu 03:00 hằng ngày.
+
+Mã Admin in ra ở cuối và lưu tại `/root/xuongvideo-admin.txt` (quyền 600). **Lưu mã này ngay** — dùng để đăng nhập Admin Panel lần đầu, sau đó bật 2FA.
+
+## 5. Kiểm tra
+
+```bash
+curl -s https://xuong-video-ai-beta.duckdns.org/api/health
+systemctl status xuongvideo --no-pager
+journalctl -u xuongvideo -n 50 --no-pager
+```
+
+Kết quả health phải có `"ok":true` và `"licenseMode":"AUTHORITY"`.
+
+Nếu Caddy chưa lấy được chứng chỉ: kiểm tra cổng 80/443 đã mở ở firewall của nhà cung cấp VPS (Security Group / Firewall), và DNS đã đúng IP.
+
+## 6. Trỏ bộ cài desktop về VPS
+
+Sửa `desktop/license-server.txt`:
+
+```
+https://xuong-video-ai-beta.duckdns.org
+```
+
+Rồi build lại:
+
+```powershell
+npm run desktop:build
+```
+
+Gửi khách `release\MrThien-XuongVideoAI-Setup-1.0.0.exe`. Mỗi máy khách sẽ xác thực Key với VPS, HWID khóa theo phần cứng.
+
+## 7. Phát hành Key cho khách
+
+1. Mở `https://xuong-video-ai-beta.duckdns.org` → **Đăng nhập Admin** bằng mã trong `/root/xuongvideo-admin.txt`.
+2. Vào **Admin → Cài đặt bảo mật** → bật 2FA (quét QR bằng Google Authenticator/Authy), lưu 8 mã khôi phục.
+3. **Admin → License Keys** → phát hành Key theo gói, gửi khách.
+4. Khách nhập Key trong app desktop → máy tự gắn HWID.
+
+## 8. Vận hành
+
+| Việc | Lệnh |
+| --- | --- |
+| Xem log | `journalctl -u xuongvideo -f` |
+| Khởi động lại | `systemctl restart xuongvideo` |
+| Trạng thái | `systemctl status xuongvideo` |
+| Sao lưu tay | `/opt/xuongvideo/deploy/vps/backup.sh` |
+| Nơi sao lưu | `/opt/xuongvideo/backups/` (giữ 30 ngày) |
+| Nâng cấp | upload tarball mới rồi chạy lại `install.sh` (giữ DB + env cũ) |
+| Đổi domain | sửa `PUBLIC_BASE_URL` trong `server/.env.production`, sửa `/etc/caddy/Caddyfile`, `systemctl restart xuongvideo caddy` |
+
+## 9. Lưu ý bảo mật
+
+- Chỉ mở cổng **22 (SSH), 80, 443**. Không mở 8787 ra ngoài (Caddy proxy nội bộ).
+- Nên đăng nhập SSH bằng key, tắt mật khẩu root.
+- Bật 2FA Admin ngay sau lần đăng nhập đầu tiên.
+- Bản beta trước đây chạy HTTP ở nhà — sau khi lên VPS dùng HTTPS, License Key và 2FA được mã hóa trên đường truyền.
+- Máy Windows ở nhà có thể tắt mở cổng 80/8787; PM2 chỉ cần cho việc phát triển.
+
+## 10. Xử lý sự cố
+
+| Hiện tượng | Nguyên nhân thường gặp |
+| --- | --- |
+| Caddy báo lỗi chứng chỉ | DNS chưa trỏ đúng IP VPS, hoặc cổng 80 bị firewall chặn |
+| `502 Bad Gateway` | service `xuongvideo` chưa chạy: `journalctl -u xuongvideo -n 80` |
+| `PrismaClientInitializationError` | chưa chạy `npx prisma generate` hoặc thiếu `openssl` |
+| App desktop báo `LICENSE_SERVER_UNREACHABLE` | domain/HTTPS chưa đúng, hoặc `license-server.txt` còn `http://` cũ |
+| Quên mã Admin | `grep ADMIN_SECRET /opt/xuongvideo/server/.env.production` |

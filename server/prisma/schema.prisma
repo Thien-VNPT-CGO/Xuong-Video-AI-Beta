@@ -1,0 +1,317 @@
+// Prisma schema — Mr. Thiên - Xưởng Video AI
+// SQLite by default. Đổi provider sang "postgresql" + DATABASE_URL là chạy được PostgreSQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanType {
+  TRIAL_3D
+  MONTH_1
+  MONTH_3
+  YEAR_1
+  LIFETIME
+}
+
+enum LicenseStatus {
+  UNUSED
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+enum ProxyProtocol {
+  HTTP
+  HTTPS
+  SOCKS5
+}
+
+enum ProxyStatus {
+  LIVE
+  SLOW
+  DEAD
+  QUARANTINED
+}
+
+enum AccountStatus {
+  ONLINE
+  BUSY
+  ROTATING_PROXY
+  COOLDOWN
+  ERROR
+  OFFLINE
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  STITCHING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// ───────────────────────── LICENSE ─────────────────────────
+model LicenseKey {
+  id                 String        @id @default(cuid())
+  keyCode            String        @unique
+  planType           PlanType
+  priceVnd           Int           @default(0)
+  durationDays       Int?
+  boundHwid          String?
+  status             LicenseStatus @default(UNUSED)
+  activatedAt        DateTime?
+  expiresAt          DateTime?
+  totalActiveSeconds Int           @default(0)
+  lastHeartbeatAt    DateTime?
+  resetCount         Int           @default(0)
+  maxResets          Int           @default(2)
+  note               String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  jobs         BatchJob[]
+  runs         ScriptRun[]
+  tokens       TokenUsageLog[]
+  copilotClips CopilotClip[]
+
+  @@index([status])
+  @@index([planType])
+}
+
+// ───────────────────────── PROXY ─────────────────────────
+model ProxyNode {
+  id                String        @id @default(cuid())
+  label             String?
+  protocol          ProxyProtocol @default(HTTP)
+  host              String
+  port              Int
+  usernameEncrypted String?
+  passwordEncrypted String?
+  regionCode        String        @default("US")
+  status            ProxyStatus   @default(LIVE)
+  pingMs            Int?
+  exitIp            String?
+  rotationCount     Int           @default(0)
+  failCount         Int           @default(0)
+  lastCheckedAt     DateTime?
+  lastRotatedAt     DateTime?
+  assignedAccountId String?       @unique
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  assignedAccount MuseAccount?       @relation(fields: [assignedAccountId], references: [id], onDelete: SetNull)
+  logs            ProxyRotationLog[]
+
+  @@index([status])
+  @@index([regionCode])
+}
+
+model ProxyRotationLog {
+  id           String   @id @default(cuid())
+  proxyId      String?
+  proxyLabel   String?
+  accountId    String?
+  accountLabel String?
+  type         String // IMPORT | HEALTHCHECK | INTERVAL | JOBS | FAILOVER | MANUAL | ASSIGN
+  message      String
+  createdAt    DateTime @default(now())
+
+  proxy ProxyNode? @relation(fields: [proxyId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model ProxyRotationConfig {
+  id                   String   @id @default("singleton")
+  enabled247           Boolean  @default(true)
+  rotateIntervalMinutes Int     @default(15)
+  rotateAfterJobs      Int      @default(5)
+  maxPingMs            Int      @default(1500)
+  allowedRegions       String   @default("US,SG,UK,JP,DE")
+  autoRetry            Boolean  @default(true)
+  concurrency          Int      @default(2)
+  loadBalanceStrategy  String   @default("ROUND_ROBIN")
+  cooldownMinSeconds   Int      @default(5)
+  cooldownMaxSeconds   Int      @default(15)
+  updatedAt            DateTime @updatedAt
+}
+
+// ───────────────────────── MUSE ACCOUNTS ─────────────────────────
+model MuseAccount {
+  id                  String        @id @default(cuid())
+  label               String
+  email               String
+  credentialsEncrypted String
+  /** PASSWORD = email + mật khẩu, OTP = email + mã OTP, SESSION = token/cookie dán sẵn */
+  authMode            String        @default("PASSWORD")
+  /** Session token lấy được sau khi đăng nhập Muse (mã hóa AES-256-GCM) */
+  sessionEncrypted    String?
+  sessionExpiresAt    DateTime?
+  lastLoginAt         DateTime?
+  otpExpiresAt        DateTime?
+  otpRequestedAt      DateTime?
+  status              AccountStatus @default(ONLINE)
+  cooldownUntil       DateTime?
+  jobsCompletedTotal  Int           @default(0)
+  jobsCompletedToday  Int           @default(0)
+  dailyLimit          Int           @default(100)
+  successRate         Float         @default(100)
+  lastActiveAt        DateTime?
+  lastError           String?
+  inPool              Boolean       @default(true)
+  note                String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  proxy ProxyNode?
+  jobs  BatchJob[]
+
+  @@index([status])
+}
+
+model ApiGatewayKey {
+  id                String   @id @default(cuid())
+  name              String
+  keyPrefix         String
+  keyHash           String   @unique
+  keyEncrypted      String
+  isActive          Boolean  @default(true)
+  rateLimitPerMinute Int     @default(120)
+  totalRequests     Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  logs GatewayRequestLog[]
+}
+
+model GatewayRequestLog {
+  id           String   @id @default(cuid())
+  gatewayKeyId String?
+  endpoint     String
+  method       String
+  statusCode   Int
+  latencyMs    Int
+  jobId        String?
+  summary      String?
+  ip           String?
+  createdAt    DateTime @default(now())
+
+  gatewayKey ApiGatewayKey? @relation(fields: [gatewayKeyId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+// ───────────────────────── SCRIPTS & TOKENS ─────────────────────────
+model ScriptRun {
+  id           String   @id @default(cuid())
+  licenseKeyId String?
+  title        String
+  provider     String
+  model        String
+  mode         String
+  topic        String
+  style        String?
+  sceneCount   Int
+  aspectRatio  String
+  duration     Int
+  resolution   String
+  autoMerge    Boolean  @default(false)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  totalTokens  Int      @default(0)
+  costUsd      Float    @default(0)
+  streamsJson  String
+  createdAt    DateTime @default(now())
+
+  licenseKey LicenseKey? @relation(fields: [licenseKeyId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model TokenUsageLog {
+  id               String   @id @default(cuid())
+  licenseKeyId     String?
+  provider         String
+  model            String
+  kind             String   @default("SCRIPT")
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  totalTokens      Int      @default(0)
+  estimatedCostUsd Float    @default(0)
+  meta             String?
+  createdAt        DateTime @default(now())
+
+  licenseKey LicenseKey? @relation(fields: [licenseKeyId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+// ───────────────────────── BATCH JOBS ─────────────────────────
+model BatchJob {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  licenseKeyId    String?
+  title           String
+  mode            String    @default("VIDEO")
+  aspectRatio     String    @default("9:16")
+  duration        Int       @default(5)
+  resolution      String    @default("1080p")
+  sceneCount      Int       @default(3)
+  autoMerge       Boolean   @default(false)
+  status          JobStatus @default(QUEUED)
+  progress        Int       @default(0)
+  completedScenes Int       @default(0)
+  accountId       String?
+  accountLabel    String?
+  proxyLabel      String?
+  scenesJson      String
+  streamJson      String?
+  stitchedVideoUrl String?
+  error           String?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  licenseKey LicenseKey?  @relation(fields: [licenseKeyId], references: [id], onDelete: SetNull)
+  account    MuseAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ───────────────────────── MUSE COPILOT ─────────────────────────
+// Video do người dùng tải về từ Muse (Copilot thủ công). Không sinh video giả.
+model CopilotClip {
+  id              String   @id @default(cuid())
+  licenseKeyId    String?
+  title           String
+  fileName        String
+  url             String
+  sizeBytes       Int      @default(0)
+  durationSeconds Float    @default(0)
+  width           Int?
+  height          Int?
+  source          String   @default("DOWNLOAD") // DOWNLOAD | UPLOAD | IMPORT
+  sourcePath      String?
+  createdAt       DateTime @default(now())
+
+  licenseKey LicenseKey? @relation(fields: [licenseKeyId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([licenseKeyId])
+}
+
+// ───────────────────────── SETTINGS ─────────────────────────
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

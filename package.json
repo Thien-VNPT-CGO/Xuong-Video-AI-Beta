@@ -1,0 +1,128 @@
+{
+  "name": "mr-thien-xuong-video-ai",
+  "version": "1.0.0",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "description": "Mr. Thiên - Xưởng Video AI: License HWID, Proxy 24/7, Muse API Gateway, AI Script Studio & Batch Video Runner",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "dependencies": {
+    "@fastify/cors": "^10.0.2",
+    "@fastify/multipart": "^9.0.3",
+    "@fastify/static": "^8.0.4",
+    "@fastify/websocket": "^11.0.2",
+    "@prisma/client": "^6.2.1",
+    "dotenv": "^16.4.7",
+    "fastify": "^5.2.1",
+    "http-proxy-agent": "^7.0.2",
+    "https-proxy-agent": "^7.0.6",
+    "jsonwebtoken": "^9.0.2",
+    "node-cron": "^3.0.3",
+    "p-queue": "^8.1.0",
+    "qrcode": "^1.5.4",
+    "socks-proxy-agent": "^8.0.5",
+    "undici": "^7.3.0",
+    "zod": "^3.24.1"
+  },
+  "scripts": {
+    "setup": "npm install && npm run db:push && npm run db:seed",
+    "db:push": "npm run db:push -w server",
+    "db:seed": "npm run db:seed -w server",
+    "dev": "concurrently -n SERVER,WEB -c yellow,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w client",
+    "build": "npm run build -w server && npm run build -w client",
+    "start": "npm run start -w server",
+    "env:prod": "npm run env:prod -w server",
+    "db:push:prod": "npm run db:push:prod -w server",
+    "start:prod": "npm run start:prod -w server",
+    "desktop:dev": "npm run build && electron .",
+    "desktop:build": "npm run build && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "@types/node-cron": "^3.0.11",
+    "concurrently": "^9.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.mrthien.xuongvideoai",
+    "productName": "Mr Thien - Xuong Video AI",
+    "asar": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "desktop/main.cjs",
+      "server/package.json",
+      "server/dist/**/*",
+      "client/dist/**/*",
+      "node_modules/**/*",
+      "!node_modules/electron/**",
+      "!node_modules/electron-builder/**",
+      "!node_modules/app-builder-lib/**",
+      "!node_modules/app-builder-bin/**",
+      "!node_modules/dmg-builder/**",
+      "!node_modules/builder-util/**",
+      "!node_modules/builder-util-runtime/**",
+      "!node_modules/7zip-bin/**",
+      "!node_modules/concurrently/**",
+      "!node_modules/prisma/**",
+      "!node_modules/@prisma/engines/**",
+      "!node_modules/typescript/**",
+      "!node_modules/tsx/**",
+      "!node_modules/esbuild/**",
+      "!node_modules/vite/**",
+      "!node_modules/lucide-react/**",
+      "!node_modules/react/**",
+      "!node_modules/react-dom/**",
+      "!node_modules/@types/**",
+      "!node_modules/.bin/**",
+      "!node_modules/.cache/**",
+      "!**/*.map",
+      "!**/*.ts"
+    ],
+    "extraResources": [
+      {
+        "from": "server/prisma/template.db",
+        "to": "template/app.db"
+      },
+      {
+        "from": "vendor/ffmpeg",
+        "to": "ffmpeg"
+      },
+      {
+        "from": "desktop/license-server.txt",
+        "to": "license-server.txt"
+      },
+      {
+        "from": "desktop/app-config.json",
+        "to": "app-config.json"
+      },
+      {
+        "from": "node_modules/.prisma",
+        "to": "app/node_modules/.prisma",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "desktop/build/icon.png",
+      "artifactName": "MrThien-XuongVideoAI-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mr. Thiên - Xưởng Video AI",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

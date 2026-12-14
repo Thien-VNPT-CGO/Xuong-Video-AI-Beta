@@ -1,0 +1,21 @@
+# Ví dụ Cloudflare Tunnel: chạy app trên máy Windows nội bộ nhưng khách truy cập qua domain HTTPS.
+#
+# CÁCH NHANH: chạy script tự động (PowerShell Administrator):
+#   powershell -ExecutionPolicy Bypass -File deploy\cloudflared\setup-tunnel.ps1 -Domain video.tenmien.vn
+#
+# HOẶC làm thủ công:
+# 1. Tải cloudflared-windows-amd64.exe vào tools\cloudflared.exe
+#    (hoặc: winget install --id Cloudflare.cloudflared)
+# 2. tools\cloudflared.exe tunnel login
+# 3. tools\cloudflared.exe tunnel create xuong-video-ai
+# 4. Sửa tunnel ID + hostname bên dưới, lưu vào C:\Users\<ban>\.cloudflared\config.yml
+# 5. tools\cloudflared.exe service install   (chạy nền tự khởi động)
+# 6. Trỏ DNS: tools\cloudflared.exe tunnel route dns xuong-video-ai video.tenmien-cua-ban.com
+
+tunnel: <TUNNEL_ID>
+credentials-file: C:\Users\<ban>\.cloudflared\<TUNNEL_ID>.json
+
+ingress:
+  - hostname: video.tenmien-cua-ban.com
+    service: http://127.0.0.1:8787
+  - service: http_status:404

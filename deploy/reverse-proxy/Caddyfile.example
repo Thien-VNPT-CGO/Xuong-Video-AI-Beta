@@ -1,0 +1,23 @@
+# Ví dụ Caddy reverse proxy + HTTPS cho Mr. Thiên - Xưởng Video AI.
+# Dùng khi chạy app trên VPS Linux có tên miền.
+# 1. Cài Caddy: https://caddyserver.com/docs/install
+# 2. Sửa video.tenmien-cua-ban.com thành domain thật.
+# 3. Copy file vào /etc/caddy/Caddyfile rồi: systemctl reload caddy
+
+video.tenmien-cua-ban.com {
+	encode zstd gzip
+	request_body {
+		max_size 32MB
+	}
+	reverse_proxy 127.0.0.1:8787 {
+		transport http {
+			read_timeout 15m
+		}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+}

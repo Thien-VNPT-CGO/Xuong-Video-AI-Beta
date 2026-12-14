@@ -1,0 +1,15 @@
+* text=auto
+
+# Scripts chạy trên Linux/VPS phải giữ LF
+*.sh text eol=lf
+
+# Windows scripts
+*.ps1 text eol=crlf
+
+# Binary
+*.db binary
+*.png binary
+*.ico binary
+*.exe binary
+*.dll binary
+*.node binary
