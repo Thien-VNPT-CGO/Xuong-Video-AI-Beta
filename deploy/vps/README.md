@@ -127,10 +127,26 @@ Gửi khách `release\MrThien-XuongVideoAI-Setup-1.0.0.exe`. Mỗi máy khách s
 
 ## 7. Phát hành Key cho khách
 
-1. Mở `https://xuong-video-ai-beta.duckdns.org` → **Đăng nhập Admin** bằng mã trong `/root/xuongvideo-admin.txt`.
-2. Vào **Admin → Cài đặt bảo mật** → bật 2FA (quét QR bằng Google Authenticator/Authy), lưu 8 mã khôi phục.
+> ⚠️ Key phải phát hành trên **Admin Panel của VPS** (`https://xuong-video-ai-beta.duckdns.org`).
+> Key tạo trên app chạy ở máy Windows chỉ nằm trong database máy đó — khách sẽ không kích hoạt được.
+
+1. Mở `https://xuong-video-ai-beta.duckdns.org` → **Đăng nhập Admin** bằng mã trong `/opt/xuongvideo/server/.env.production` (hoặc `/root/xuongvideo-admin.txt` khi cài mới).
+2. Nhập thêm **mã 6 số 2FA** (đã bật sẵn; QR lưu tại `.secrets/vps-admin-2fa-qr.png` trên máy Windows).
 3. **Admin → License Keys** → phát hành Key theo gói, gửi khách.
 4. Khách nhập Key trong app desktop → máy tự gắn HWID.
+
+### Quản trị kho proxy & tài khoản Muse (gói Vĩnh Viễn)
+
+Trang **Proxy 24/7** và **Tài khoản Muse** cần một phiên License. Dùng **Key nội bộ** (LIFETIME) đã tạo sẵn, lưu tại `.secrets/vps-internal-key.txt` trên máy Windows:
+
+1. Mở web VPS → dán Key nội bộ → **Kích hoạt** (HWID gắn với trình duyệt đang dùng trên VPS — đừng xóa dữ liệu trình duyệt đó).
+2. **Proxy 24/7** → **Nhập proxy** để tạo kho proxy của máy chủ.
+3. **Tài khoản Muse** → **Thêm tài khoản** để tạo tài khoản admin cấp cho khách Vĩnh Viễn.
+4. **Admin → Proxy & Hạn mức** → chọn Key khách → **Cấp proxy** (hạn mức mặc định: Trial 1 · 1 tháng 5 · 3 tháng 15 · 1 năm 30 · Vĩnh Viễn 100).
+5. Khách Vĩnh Viễn nhận tài khoản Muse dạng **Admin** (ẩn mật khẩu, chỉ đọc); khách gói khác tự tạo tài khoản và gắn proxy admin cấp.
+
+> Key nội bộ **không gửi khách**. Không kích hoạt nó trên máy khác (sẽ báo sai HWID).
+
 
 ## 8. Vận hành
 
@@ -142,13 +158,13 @@ Gửi khách `release\MrThien-XuongVideoAI-Setup-1.0.0.exe`. Mỗi máy khách s
 | Sao lưu tay | `/opt/xuongvideo/deploy/vps/backup.sh` |
 | Nơi sao lưu | `/opt/xuongvideo/backups/` (giữ 30 ngày) |
 | Nâng cấp | upload tarball mới rồi chạy lại `install.sh` (giữ DB + env cũ) |
-| Đổi domain | sửa `PUBLIC_BASE_URL` trong `server/.env.production`, sửa `/etc/caddy/Caddyfile`, `systemctl restart xuongvideo caddy` |
+| Đổi domain | sửa `PUBLIC_BASE_URL` trong `server/.env.production`, sửa `/etc/nginx/sites-available/xuongvideo`, `systemctl restart xuongvideo nginx` |
 
 ## 9. Lưu ý bảo mật
 
-- Chỉ mở cổng **22 (SSH), 80, 443**. Không mở 8787 ra ngoài (Caddy proxy nội bộ).
+- Chỉ mở cổng **22 (SSH), 80, 443**. Không mở 8787 ra ngoài (nginx proxy nội bộ).
 - Nên đăng nhập SSH bằng key, tắt mật khẩu root.
-- Bật 2FA Admin ngay sau lần đăng nhập đầu tiên.
+- **2FA Admin đã bật** — sao lưu `.secrets/vps-admin-2fa.json` (secret + 8 mã khôi phục) ra nơi an toàn. Nếu mất điện thoại, chạy `node server/scripts/reset-admin-2fa.mjs` trên VPS rồi bật lại.
 - Bản beta trước đây chạy HTTP ở nhà — sau khi lên VPS dùng HTTPS, License Key và 2FA được mã hóa trên đường truyền.
 - Máy Windows ở nhà có thể tắt mở cổng 80/8787; PM2 chỉ cần cho việc phát triển.
 
@@ -156,8 +172,10 @@ Gửi khách `release\MrThien-XuongVideoAI-Setup-1.0.0.exe`. Mỗi máy khách s
 
 | Hiện tượng | Nguyên nhân thường gặp |
 | --- | --- |
-| Caddy báo lỗi chứng chỉ | DNS chưa trỏ đúng IP VPS, hoặc cổng 80 bị firewall chặn |
+| Certbot/nginx báo lỗi chứng chỉ | DNS chưa trỏ đúng IP VPS, hoặc cổng 80 bị firewall chặn |
 | `502 Bad Gateway` | service `xuongvideo` chưa chạy: `journalctl -u xuongvideo -n 80` |
 | `PrismaClientInitializationError` | chưa chạy `npx prisma generate` hoặc thiếu `openssl` |
 | App desktop báo `LICENSE_SERVER_UNREACHABLE` | domain/HTTPS chưa đúng, hoặc `license-server.txt` còn `http://` cũ |
 | Quên mã Admin | `grep ADMIN_SECRET /opt/xuongvideo/server/.env.production` |
+| Mất mã 2FA | `node server/scripts/reset-admin-2fa.mjs` (chạy trong `/opt/xuongvideo`) |
+| Quên HWID key nội bộ | Admin Panel → Key nội bộ → **Reset HWID**, rồi kích hoạt lại trên trình duyệt VPS |
