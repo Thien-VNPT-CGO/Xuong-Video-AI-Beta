@@ -431,6 +431,11 @@ npm run desktop:build
 
 Kết quả: `release\MrThien-XuongVideoAI-Setup-1.1.1.exe`.
 
+Tài liệu kèm theo:
+
+- `docs\HUONG_DAN_KHACH_HANG.md` — hướng dẫn gửi khách (cài đặt, kích hoạt, dùng Copilot).
+- `docs\HUONG_DAN_PHAT_HANH_VA_CAP_PHOI.md` — quy trình nội bộ: phát hành Key trên VPS, nạp/cấp proxy, tạo tài khoản Muse theo gói.
+
 Phụ thuộc đóng gói:
 
 - `vendor/ffmpeg/ffmpeg.exe`, `ffprobe.exe` (đi kèm app, không cần cài FFmpeg trên máy khách).
