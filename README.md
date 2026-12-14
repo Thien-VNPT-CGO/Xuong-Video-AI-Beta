@@ -429,7 +429,7 @@ $env:DATABASE_URL='file:./template.db'; npx prisma db push --schema prisma/schem
 npm run desktop:build
 ```
 
-Kết quả: `release\MrThien-XuongVideoAI-Setup-1.1.0.exe`.
+Kết quả: `release\MrThien-XuongVideoAI-Setup-1.1.1.exe`.
 
 Phụ thuộc đóng gói:
 

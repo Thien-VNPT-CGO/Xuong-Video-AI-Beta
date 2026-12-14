@@ -105,7 +105,9 @@ export function AppShell({
     <div className="app-shell">
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="brand">
-          <div className="brand-logo">▶</div>
+          <div className="brand-logo">
+            <img src="/brand-logo.png" alt="" />
+          </div>
           <div className="brand-text">
             <strong>Mr. Thiên</strong>
             <span>Xưởng Video AI</span>

@@ -34,7 +34,9 @@ export default function App() {
   if (booting) {
     return (
       <div className="boot-screen">
-        <div className="boot-mark">▶</div>
+        <div className="boot-mark">
+          <img src="/brand-logo.png" alt="" />
+        </div>
         <div className="boot-name">Mr. Thiên - Xưởng Video AI</div>
         <div className="boot-line">
           <span />

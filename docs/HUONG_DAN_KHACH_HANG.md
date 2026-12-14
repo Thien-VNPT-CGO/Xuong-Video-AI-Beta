@@ -1,10 +1,10 @@
 # Hướng dẫn cài đặt & kích hoạt
 
-**Mr. Thiên – Xưởng Video AI** · Bản Windows 1.1.0
+**Mr. Thiên – Xưởng Video AI** · Bản Windows 1.1.1
 
 ## 1. Cài đặt
 
-1. Chạy file `MrThien-XuongVideoAI-Setup-1.1.0.exe`.
+1. Chạy file `MrThien-XuongVideoAI-Setup-1.1.1.exe`.
 2. Windows sẽ hiện cảnh báo **Windows protected your PC** (do bản cài chưa mua chứng chỉ số):
    bấm **More info** → **Run anyway**.
 3. Chọn thư mục cài → **Install** → **Finish**.

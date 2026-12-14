@@ -128,7 +128,9 @@ export function LoginPage() {
       <div className="login-shell">
         <section className="login-hero">
           <div className="login-brand">
-            <div className="brand-logo brand-logo-lg">▶</div>
+            <div className="brand-logo brand-logo-lg">
+              <img src="/brand-logo.png" alt="" />
+            </div>
             <div>
               <strong>Mr. Thiên</strong>
               <span>Xưởng Video AI</span>
