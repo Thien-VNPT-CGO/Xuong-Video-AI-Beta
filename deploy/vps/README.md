@@ -1,6 +1,21 @@
 # Triển khai máy chủ bản quyền trên VPS (Ubuntu/Debian)
 
-Mô hình: **VPS chỉ làm máy chủ bản quyền + Admin**. Khách cài app desktop, video/Copilot/FFmpeg chạy trên máy khách. Domain trỏ về VPS, HTTPS tự động bằng Caddy.
+Mô hình: **VPS chỉ làm máy chủ bản quyền + Admin**. Khách cài app desktop, video/Copilot/FFmpeg chạy trên máy khách. Domain trỏ về VPS, HTTPS tự động bằng Caddy (hoặc nginx + Certbot nếu VPS đã có nginx).
+
+## VPS hiện tại (đã cài xong)
+
+| Hạng mục | Giá trị |
+| --- | --- |
+| Domain | `https://xuong-video-ai-beta.duckdns.org` |
+| IP | `103.167.89.125` |
+| SSH | alias `ubm-vps`, user `root` |
+| Web server | nginx 1.24 + Certbot (Let's Encrypt) |
+| App | `/opt/xuongvideo` · systemd `xuongvideo` · cổng nội bộ `8787` |
+| Mã Admin | `/root/xuongvideo-admin.txt` (quyền 600) |
+| Sao lưu | `/opt/xuongvideo/backups/` · cron 03:00 · giữ 30 ngày |
+| Cập nhật | `powershell -File deploy\vps\deploy.ps1` |
+
+> VPS này còn chạy website `umbomilk-nhansu-diemdanh.duckdns.org`. nginx dùng `server_name` riêng nên hai site không ảnh hưởng nhau.
 
 ## 1. Chọn VPS
 
@@ -48,6 +63,18 @@ scp deploy\vps\install.sh root@IP_VPS:/tmp/
 ssh root@IP_VPS
 ```
 
+**Cách nhanh (đóng gói + upload + cài + kiểm tra trong 1 lệnh):**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\vps\deploy.ps1
+```
+
+Mặc định dùng SSH alias `ubm-vps` (`~/.ssh/config` → `root@103.167.89.125`) và domain `xuong-video-ai-beta.duckdns.org`. Đổi bằng tham số:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\vps\deploy.ps1 -SshTarget root@103.167.89.125 -Domain xuong-video-ai-beta.duckdns.org
+```
+
 ## 4. Cài trên VPS
 
 ```bash
@@ -56,14 +83,17 @@ bash /tmp/install.sh xuong-video-ai-beta.duckdns.org
 
 Script tự động:
 
-1. Cài Node.js 22, Caddy, sqlite3.
-2. Tạo user `xuongvideo`, giải nén vào `/opt/xuongvideo`.
-3. `npm ci --omit=dev` + tạo Prisma client cho Linux.
-4. Sinh `server/.env.production` với secret ngẫu nhiên, đặt `PUBLIC_BASE_URL=https://<domain>`.
-5. Tạo database `server/prisma/prod.db` từ mẫu.
-6. Đăng ký systemd `xuongvideo` (tự chạy lại khi lỗi/reboot).
-7. Cấu hình Caddy + chứng chỉ Let's Encrypt cho domain.
-8. Đặt cron sao lưu 03:00 hằng ngày.
+1. Cài Node.js 22, sqlite3.
+2. Tự nhận diện web server: VPS trống → cài **Caddy**; VPS đã có **nginx** → cấu hình nginx + **Certbot** cho đúng domain.
+3. Tạo user `xuongvideo`, giải nén vào `/opt/xuongvideo`.
+4. `npm ci --omit=dev` + tạo Prisma client cho Linux.
+5. Sinh `server/.env.production` với secret ngẫu nhiên, đặt `PUBLIC_BASE_URL=https://<domain>`.
+6. Tạo database `server/prisma/prod.db` từ mẫu.
+7. Đăng ký systemd `xuongvideo` (tự chạy lại khi lỗi/reboot).
+8. Cấu hình HTTPS cho domain (Let's Encrypt).
+9. Đặt cron sao lưu 03:00 hằng ngày.
+
+> **VPS đã chạy website khác (ví dụ `umbomilk-nhansu-diemdanh.duckdns.org`)**: script chỉ **thêm** file `/etc/nginx/sites-available/xuongvideo` và xin chứng chỉ riêng cho domain mới, không sửa/xóa site cũ. App của Xưởng Video AI chạy cổng nội bộ `8787` nên không xung đột.
 
 Mã Admin in ra ở cuối và lưu tại `/root/xuongvideo-admin.txt` (quyền 600). **Lưu mã này ngay** — dùng để đăng nhập Admin Panel lần đầu, sau đó bật 2FA.
 

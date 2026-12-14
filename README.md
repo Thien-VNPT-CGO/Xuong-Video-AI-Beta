@@ -369,25 +369,35 @@ Ngoài bản web, dự án đóng gói được **app Windows (.exe)** để g�
 
 ### Chuẩn bị máy chủ bản quyền
 
-**Khuyến nghị: đặt máy chủ bản quyền trên VPS Ubuntu/Debian** — xem `deploy/vps/README.md`. VPS giữ domain + HTTPS, máy nhà không cần mở cổng, khách cài app desktop vẫn dùng bình thường.
+**Máy chủ bản quyền hiện chạy trên VPS Ubuntu** — xem `deploy/vps/README.md`.
 
-Nếu chạy tại máy nhà:
+| Hạng mục | Giá trị |
+| --- | --- |
+| Domain | `https://xuong-video-ai-beta.duckdns.org` |
+| VPS | `103.167.89.125` (Ubuntu 24.04, nginx + Certbot) |
+| SSH | alias `ubm-vps` (`~/.ssh/config`), user `root` |
+| App | `/opt/xuongvideo`, systemd `xuongvideo`, cổng nội bộ `8787` |
+| HTTPS | Let's Encrypt, tự gia hạn (Certbot timer) |
+| Sao lưu | `/opt/xuongvideo/backups/`, 03:00 hằng ngày, giữ 30 bản |
+| Cập nhật | `powershell -File deploy\vps\deploy.ps1` |
+
+VPS này còn chạy website khác (`umbomilk-nhansu-diemdanh.duckdns.org`); nginx tách site riêng theo `server_name` nên không ảnh hưởng nhau.
+
+Nếu chạy tại máy nhà (phương án dự phòng):
 
 1. Chạy bản server (web) trên máy của bạn ở chế độ production như mục 6, trỏ domain về máy chủ (DuckDNS + mở cổng router, hoặc Cloudflare Tunnel nếu domain nằm trên Cloudflare).
 2. Sửa `desktop/license-server.txt` thành domain đó. Giá trị hiện tại:
    ```
-   http://xuong-video-ai-beta.duckdns.org
+   https://xuong-video-ai-beta.duckdns.org
    ```
    Không kèm dấu `/` cuối. File này được đóng gói vào bản cài.
 
-#### DuckDNS + mở cổng router (bản beta hiện tại)
+#### DuckDNS + mở cổng router (nếu chạy tại nhà)
 
-- `server/.env.production`: `HOST=0.0.0.0`, `PORT=8787`, `PUBLIC_BASE_URL=http://xuong-video-ai-beta.duckdns.org`.
+- `server/.env.production`: `HOST=0.0.0.0`, `PORT=8787`, `PUBLIC_BASE_URL=https://xuong-video-ai-beta.duckdns.org`.
 - Router: chuyển tiếp **TCP 80 → 192.168.50.110:8787** (IP máy đang chạy app).
-- Windows Firewall: đã mở inbound TCP 8787 (`Mr Thien Xuong Video AI (8787)`).
-- Kiểm tra: `http://xuong-video-ai-beta.duckdns.org/api/health` phải trả `{"ok":true,...}`.
-
-> Bản beta đang chạy **HTTP** nên mã Admin, mã 2FA và License Key truyền không mã hóa. Khi phát hành chính thức nên bật HTTPS (Caddy/Nginx + Let's Encrypt trên cổng 443) và đổi `PUBLIC_BASE_URL` + `desktop/license-server.txt` sang `https://`.
+- Windows Firewall: mở inbound TCP 8787.
+- Kiểm tra: `https://xuong-video-ai-beta.duckdns.org/api/health` phải trả `{"ok":true,...}`.
 
 
 ### Build bộ cài
@@ -400,7 +410,7 @@ $env:DATABASE_URL='file:./template.db'; npx prisma db push --schema prisma/schem
 npm run desktop:build
 ```
 
-Kết quả: `release\MrThien-XuongVideoAI-Setup-1.0.0.exe`.
+Kết quả: `release\MrThien-XuongVideoAI-Setup-1.0.1.exe`.
 
 Phụ thuộc đóng gói:
 

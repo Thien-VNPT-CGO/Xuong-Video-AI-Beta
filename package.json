@@ -1,6 +1,6 @@
 {
   "name": "mr-thien-xuong-video-ai",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "main": "desktop/main.cjs",
   "description": "Mr. Thiên - Xưởng Video AI: License HWID, Proxy 24/7, Muse API Gateway, AI Script Studio & Batch Video Runner",
@@ -105,7 +105,9 @@
       {
         "from": "node_modules/.prisma",
         "to": "app/node_modules/.prisma",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "win": {
