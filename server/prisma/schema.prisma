@@ -72,6 +72,8 @@ model LicenseKey {
   lastHeartbeatAt    DateTime?
   resetCount         Int           @default(0)
   maxResets          Int           @default(2)
+  /** Hạn mức proxy riêng của Key; null = dùng mặc định theo gói */
+  proxyQuota         Int?
   note               String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
@@ -80,6 +82,7 @@ model LicenseKey {
   runs         ScriptRun[]
   tokens       TokenUsageLog[]
   copilotClips CopilotClip[]
+  proxies      ProxyNode[]
 
   @@index([status])
   @@index([planType])
@@ -103,14 +106,24 @@ model ProxyNode {
   lastCheckedAt     DateTime?
   lastRotatedAt     DateTime?
   assignedAccountId String?       @unique
+  /** Key được admin cấp proxy này (chỉ dùng trên máy chủ bản quyền) */
+  assignedKeyId     String?
+  /** LOCAL = khách tự nhập · ADMIN = admin cấp và đồng bộ về máy khách */
+  source            String        @default("LOCAL")
+  /** ID gốc trên máy chủ bản quyền (dùng để đồng bộ) */
+  remoteId          String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
   assignedAccount MuseAccount?       @relation(fields: [assignedAccountId], references: [id], onDelete: SetNull)
+  assignedKey     LicenseKey?       @relation(fields: [assignedKeyId], references: [id], onDelete: SetNull)
   logs            ProxyRotationLog[]
 
   @@index([status])
   @@index([regionCode])
+  @@index([assignedKeyId])
+  @@index([source])
+  @@index([remoteId])
 }
 
 model ProxyRotationLog {
@@ -166,6 +179,9 @@ model MuseAccount {
   lastActiveAt        DateTime?
   lastError           String?
   inPool              Boolean       @default(true)
+  /** LOCAL = khách tự thêm · ADMIN = admin quản lý (gói Vĩnh Viễn) */
+  source              String        @default("LOCAL")
+  remoteId            String?
   note                String?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
@@ -174,6 +190,8 @@ model MuseAccount {
   jobs  BatchJob[]
 
   @@index([status])
+  @@index([source])
+  @@index([remoteId])
 }
 
 model ApiGatewayKey {

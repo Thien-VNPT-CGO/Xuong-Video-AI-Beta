@@ -88,7 +88,7 @@ Script tự động:
 3. Tạo user `xuongvideo`, giải nén vào `/opt/xuongvideo`.
 4. `npm ci --omit=dev` + tạo Prisma client cho Linux.
 5. Sinh `server/.env.production` với secret ngẫu nhiên, đặt `PUBLIC_BASE_URL=https://<domain>`.
-6. Tạo database `server/prisma/prod.db` từ mẫu.
+6. Tạo database `server/prisma/prod.db` từ mẫu (nếu chưa có) và chạy `prisma db push` cập nhật cấu trúc — giữ nguyên dữ liệu khi nâng cấp.
 7. Đăng ký systemd `xuongvideo` (tự chạy lại khi lỗi/reboot).
 8. Cấu hình HTTPS cho domain (Let's Encrypt).
 9. Đặt cron sao lưu 03:00 hằng ngày.

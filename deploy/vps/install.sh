@@ -105,6 +105,11 @@ if [ ! -f server/prisma/prod.db ]; then
   chown "$APP_USER:$APP_USER" server/prisma/prod.db
   echo "   Đã tạo database production từ mẫu."
 fi
+
+echo "   Cập nhật cấu trúc database (giữ nguyên dữ liệu)..."
+sudo -H -u "$APP_USER" env DATABASE_URL="file:./prod.db" ./node_modules/.bin/prisma db push \
+  --schema server/prisma/schema.prisma --skip-generate
+
 mkdir -p server/uploads server/media server/data backups
 chown -R "$APP_USER:$APP_USER" server/uploads server/media server/data backups
 

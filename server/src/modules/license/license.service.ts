@@ -5,6 +5,7 @@ import { prisma } from '../../db.js';
 import { signLicenseToken } from '../../lib/auth.js';
 import { AppError, badRequest, forbidden, notFound } from '../../lib/http.js';
 import { PLANS, expiryFromPlan, generateKeyCode, isPlanId, type PlanId } from '../../lib/plans.js';
+import { PLAN_PROXY_QUOTA } from './entitlements.service.js';
 
 export interface LicenseView {
   id: string;
@@ -26,6 +27,8 @@ export interface LicenseView {
   note: string | null;
   lastHeartbeatAt: string | null;
   createdAt: string;
+  /** Hạn mức proxy riêng của Key (null = theo gói) */
+  proxyQuota?: number | null;
 }
 
 export function remainingSecondsOf(key: LicenseKey, now = Date.now()): number | null {
@@ -54,7 +57,8 @@ export function licenseView(key: LicenseKey): LicenseView {
     maxResets: key.maxResets,
     note: key.note,
     lastHeartbeatAt: key.lastHeartbeatAt?.toISOString() ?? null,
-    createdAt: key.createdAt.toISOString()
+    createdAt: key.createdAt.toISOString(),
+    proxyQuota: key.proxyQuota
   };
 }
 
@@ -211,7 +215,30 @@ export async function listKeys(query: {
     })
   ]);
 
-  return { total, page, pageSize, items: rows.map(licenseView) };
+  const ids = rows.map((row) => row.id);
+  const [quotaRows, groups] = await Promise.all([
+    prisma.appSetting.findMany({ where: { key: { startsWith: 'plan.proxyQuota.' } } }),
+    ids.length
+      ? prisma.proxyNode.groupBy({ by: ['assignedKeyId'], where: { assignedKeyId: { in: ids } }, _count: { _all: true } })
+      : Promise.resolve([])
+  ]);
+  const planQuota = new Map(quotaRows.map((row) => [row.key.replace('plan.proxyQuota.', ''), Number(row.value)]));
+  const counts = new Map(groups.map((group) => [group.assignedKeyId, group._count._all]));
+
+  return {
+    total,
+    page,
+    pageSize,
+    items: rows.map((row) => ({
+      ...licenseView(row),
+      proxyQuota: row.proxyQuota,
+      proxyCount: counts.get(row.id) ?? 0,
+      effectiveProxyQuota:
+        typeof row.proxyQuota === 'number'
+          ? row.proxyQuota
+          : (planQuota.get(row.planType) ?? PLAN_PROXY_QUOTA[row.planType as PlanId] ?? 1)
+    }))
+  };
 }
 
 export async function resetHwid(id: string) {
@@ -235,7 +262,9 @@ const patchSchema = z.object({
   action: z.enum(['EXTEND', 'REVOKE', 'UNREVOKE', 'NOTE', 'MAX_RESETS']).optional(),
   days: z.number().int().min(1).max(3650).optional(),
   note: z.string().max(300).optional(),
-  maxResets: z.number().int().min(0).max(50).optional()
+  maxResets: z.number().int().min(0).max(50).optional(),
+  /** null = dùng hạn mức mặc định của gói */
+  proxyQuota: z.number().int().min(0).max(1000).nullable().optional()
 });
 
 export async function patchKey(id: string, input: unknown) {
@@ -264,6 +293,7 @@ export async function patchKey(id: string, input: unknown) {
   }
   if (data.action === 'NOTE') update.note = data.note ?? '';
   if (data.action === 'MAX_RESETS' && data.maxResets !== undefined) update.maxResets = data.maxResets;
+  if (data.proxyQuota !== undefined) update.proxyQuota = data.proxyQuota;
 
   const updated = await prisma.licenseKey.update({ where: { id }, data: update });
   return licenseView(updated);

@@ -11,6 +11,7 @@ import {
   Loader2,
   Lock,
   MonitorSmartphone,
+  Network,
   QrCode,
   RefreshCw,
   RotateCcw,
@@ -39,7 +40,13 @@ import { useApiData } from '../lib/hooks';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useAuth } from '../context/AuthContext';
-import type { AdminStats, LicenseView, PlanId } from '../types';
+import type {
+  AdminStats,
+  KeyProxyResponse,
+  LicenseView,
+  PlanId,
+  PlanProxyQuota
+} from '../types';
 import { PLANS } from '../types';
 import {
   Badge,
@@ -122,6 +129,13 @@ export function AdminPage() {
     '/license/admin/2fa/status',
     { admin: true }
   );
+  const quotas = useApiData<{ plans: PlanProxyQuota[] }>('/license/admin/proxy-quotas', { admin: true });
+  const [proxyKey, setProxyKey] = useState<LicenseView | null>(null);
+  const [keyProxies, setKeyProxies] = useState<KeyProxyResponse | null>(null);
+  const [proxyBusy, setProxyBusy] = useState<string | null>(null);
+  const [quotaBusy, setQuotaBusy] = useState<string | null>(null);
+  const [quotaDraft, setQuotaDraft] = useState<Record<string, string>>({});
+  const [proxySearch, setProxySearch] = useState('');
   const [twofaSetup, setTwofaSetup] = useState<{ secret: string; otpauthUrl: string; qrDataUrl: string } | null>(null);
   const [twofaCode, setTwofaCode] = useState('');
   const [twofaBusy, setTwofaBusy] = useState(false);
@@ -310,6 +324,105 @@ export function AdminPage() {
     await doKeyAction(key, 'delete', () => apiAdmin(`/license/admin/keys/${key.id}`, { method: 'DELETE' }), 'Đã xóa Key');
   };
 
+  const loadKeyProxies = async (id: string) => {
+    try {
+      setKeyProxies(await apiAdmin<KeyProxyResponse>(`/license/admin/keys/${id}/proxies`));
+    } catch (error) {
+      toast.error('Không tải được danh sách proxy', error instanceof Error ? error.message : 'Lỗi không xác định');
+    }
+  };
+
+  const openProxyModal = (key: LicenseView) => {
+    setProxyKey(key);
+    setKeyProxies(null);
+    setProxySearch('');
+    void loadKeyProxies(key.id);
+  };
+
+  const assignProxy = async (proxyId: string) => {
+    if (!proxyKey) return;
+    setProxyBusy(proxyId);
+    try {
+      await apiAdmin(`/license/admin/keys/${proxyKey.id}/proxies`, { method: 'POST', body: { proxyId } });
+      await loadKeyProxies(proxyKey.id);
+      refresh();
+      toast.success('Đã cấp proxy cho Key', proxyKey.keyCode);
+    } catch (error) {
+      toast.error('Cấp proxy thất bại', error instanceof Error ? error.message : 'Lỗi không xác định');
+    } finally {
+      setProxyBusy(null);
+    }
+  };
+
+  const unassignProxy = async (proxyId: string) => {
+    if (!proxyKey) return;
+    setProxyBusy(proxyId);
+    try {
+      await apiAdmin(`/license/admin/keys/${proxyKey.id}/proxies/${proxyId}`, { method: 'DELETE' });
+      await loadKeyProxies(proxyKey.id);
+      refresh();
+      toast.success('Đã thu hồi proxy', proxyKey.keyCode);
+    } catch (error) {
+      toast.error('Thu hồi proxy thất bại', error instanceof Error ? error.message : 'Lỗi không xác định');
+    } finally {
+      setProxyBusy(null);
+    }
+  };
+
+  const saveKeyQuota = async (raw: string) => {
+    if (!proxyKey) return;
+    const trimmed = raw.trim();
+    const value = trimmed === '' ? null : Math.max(0, Math.min(1000, Math.floor(Number(trimmed) || 0)));
+    setProxyBusy('quota');
+    try {
+      await apiAdmin(`/license/admin/keys/${proxyKey.id}`, { method: 'PATCH', body: { proxyQuota: value } });
+      await loadKeyProxies(proxyKey.id);
+      refresh();
+      toast.success(
+        value === null ? 'Đã dùng hạn mức mặc định của gói' : `Đã đặt hạn mức ${value} proxy`,
+        proxyKey.keyCode
+      );
+    } catch (error) {
+      toast.error('Lưu hạn mức thất bại', error instanceof Error ? error.message : 'Lỗi không xác định');
+    } finally {
+      setProxyBusy(null);
+    }
+  };
+
+  const savePlanQuota = async (plan: PlanId, raw: string | null) => {
+    setQuotaBusy(plan);
+    try {
+      const quota = raw === null ? null : Math.max(0, Math.min(1000, Math.floor(Number(raw) || 0)));
+      await apiAdmin('/license/admin/proxy-quotas', { method: 'PUT', body: { plan, quota } });
+      setQuotaDraft((prev) => {
+        const next = { ...prev };
+        delete next[plan];
+        return next;
+      });
+      quotas.refresh();
+      refresh();
+      toast.success(
+        quota === null ? 'Đã khôi phục mặc định' : `Đã đặt ${quota} proxy cho gói`,
+        PLAN_LABEL[plan]
+      );
+    } catch (error) {
+      toast.error('Lưu hạn mức thất bại', error instanceof Error ? error.message : 'Lỗi không xác định');
+    } finally {
+      setQuotaBusy(null);
+    }
+  };
+
+  const filteredAvailable = useMemo(() => {
+    const rows = keyProxies?.available ?? [];
+    const term = proxySearch.trim().toLowerCase();
+    if (!term) return rows.slice(0, 60);
+    return rows
+      .filter((row) =>
+        `${row.label ?? ''} ${row.host} ${row.port} ${row.regionCode}`.toLowerCase().includes(term)
+      )
+      .slice(0, 60);
+  }, [keyProxies, proxySearch]);
+
   const exportGenerated = () => {
     const content = generated
       .map((k) => `${k.keyCode}\t${PLAN_LABEL[k.planType]}\t${k.priceLabel}\t${k.note ?? ''}`)
@@ -403,6 +516,7 @@ export function AdminPage() {
           <Tabs
             tabs={[
               { id: 'keys', label: 'Kho License Key', badge: stats.data?.keys ?? 0 },
+              { id: 'proxy', label: 'Proxy & Hạn mức' },
               { id: 'settings', label: 'Cấu hình hệ thống' }
             ]}
             value={tab}
@@ -471,6 +585,7 @@ export function AdminPage() {
                     <span>Trạng thái</span>
                     <span>HWID</span>
                     <span>Hạn dùng</span>
+                    <span>Proxy</span>
                     <span>Reset</span>
                     <span />
                   </div>
@@ -514,10 +629,34 @@ export function AdminPage() {
                           </>
                         )}
                       </span>
+                      <span className="key-cell-proxy">
+                        <span className="proxy-count">
+                          {key.proxyCount ?? 0}/{key.effectiveProxyQuota ?? '—'}
+                        </span>
+                        <span className="proxy-bar">
+                          <span
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.round(
+                                  ((key.proxyCount ?? 0) / Math.max(1, key.effectiveProxyQuota ?? 1)) * 100
+                                )
+                              )}%`
+                            }}
+                          />
+                        </span>
+                      </span>
                       <span className="key-cell-reset">
                         {key.resetCount}/{key.maxResets}
                       </span>
                       <span className="key-cell-actions">
+                        <button
+                          className="icon-btn"
+                          title="Cấp proxy cho Key"
+                          onClick={() => openProxyModal(key)}
+                        >
+                          <Network size={14} />
+                        </button>
                         <button
                           className="icon-btn"
                           title="Reset HWID"
@@ -590,6 +729,82 @@ export function AdminPage() {
               </>
             )}
           </>
+        )}
+
+        {tab === 'proxy' && (
+          <div className="settings-grid">
+            <div className="settings-block">
+              <h3>
+                <Network size={16} /> Hạn mức proxy mặc định theo gói
+              </h3>
+              <p className="muted-note">
+                <AlertTriangle size={13} /> Mỗi Key được cấp tối đa số proxy theo gói. Có thể tăng/giảm riêng cho
+                từng Key bằng nút <b>Cấp proxy</b> ở bảng Key.
+              </p>
+              <div className="quota-list">
+                {quotas.data?.plans.map((plan) => {
+                  const draft = quotaDraft[plan.plan];
+                  const value = draft ?? String(plan.quota);
+                  const dirty = draft !== undefined && draft !== String(plan.quota);
+                  return (
+                    <div className="quota-row" key={plan.plan}>
+                      <span className="quota-name">
+                        {plan.name}
+                        {plan.plan === 'LIFETIME' && <Badge tone="orange">Admin cấp tài khoản</Badge>}
+                      </span>
+                      <input
+                        className="quota-input"
+                        type="number"
+                        min={0}
+                        max={1000}
+                        value={value}
+                        onChange={(e) =>
+                          setQuotaDraft((prev) => ({ ...prev, [plan.plan]: e.target.value }))
+                        }
+                      />
+                      <Button
+                        size="xs"
+                        disabled={!dirty}
+                        loading={quotaBusy === plan.plan}
+                        onClick={() => void savePlanQuota(plan.plan, value)}
+                      >
+                        Lưu
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        disabled={plan.isDefault && draft === undefined}
+                        onClick={() => void savePlanQuota(plan.plan, null)}
+                      >
+                        Mặc định
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="settings-block">
+              <h3>
+                <ShieldCheck size={16} /> Quyền quản lý theo gói
+              </h3>
+              <ul className="settings-list">
+                <li>
+                  <b>Gói Vĩnh Viễn:</b> Admin cấp sẵn tài khoản Muse + proxy và bảo hành vĩnh viễn. Khách chỉ việc
+                  dùng, không tự thêm tài khoản.
+                </li>
+                <li>
+                  <b>Các gói còn lại:</b> Khách tự tạo tài khoản Muse; admin cấp proxy theo gói và khách gắn proxy
+                  admin vào từng tài khoản.
+                </li>
+                <li>
+                  Proxy cấp cho Key được đồng bộ về máy khách ở lần kích hoạt/nhịp tim kế tiếp và tự thu hồi khi Key
+                  hết hạn hoặc bị khóa.
+                </li>
+                <li>Proxy do admin cấp hiển thị nhãn “Admin” trên máy khách và không thể xóa tại đó.</li>
+              </ul>
+            </div>
+          </div>
         )}
 
         {tab === 'settings' && (
@@ -680,6 +895,150 @@ export function AdminPage() {
           </div>
         )}
       </Card>
+
+      {/* Modal cấp proxy cho Key */}
+      <Modal
+        open={Boolean(proxyKey)}
+        onClose={() => {
+          setProxyKey(null);
+          setKeyProxies(null);
+        }}
+        title={`Cấp proxy · ${proxyKey?.keyCode ?? ''}`}
+        subtitle={
+          proxyKey
+            ? `${PLAN_LABEL[proxyKey.planType]} · Đã cấp ${keyProxies?.assigned.length ?? 0}/${keyProxies?.quota ?? proxyKey.effectiveProxyQuota ?? '—'} proxy`
+            : undefined
+        }
+        footer={
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setProxyKey(null);
+              setKeyProxies(null);
+            }}
+          >
+            Đóng
+          </Button>
+        }
+      >
+        {!keyProxies ? (
+          <div className="loading-block">
+            <Spinner label="Đang tải proxy của Key..." />
+          </div>
+        ) : (
+          <div className="key-proxy-modal">
+            <div className="quota-override">
+              <div>
+                <b>Hạn mức riêng của Key</b>
+                <p className="muted-note" style={{ margin: '2px 0 0' }}>
+                  Mặc định theo gói: {keyProxies.planQuota} proxy
+                  {keyProxies.quotaOverride !== null ? ` · Đang ghi đè: ${keyProxies.quotaOverride}` : ' · Chưa ghi đè'}
+                </p>
+              </div>
+              <div className="quota-override-actions">
+                <input
+                  className="quota-input"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  placeholder={String(keyProxies.planQuota)}
+                  value={quotaDraft[`key:${proxyKey?.id}`] ?? (keyProxies.quotaOverride === null ? '' : String(keyProxies.quotaOverride))}
+                  onChange={(e) =>
+                    setQuotaDraft((prev) => ({ ...prev, [`key:${proxyKey?.id}`]: e.target.value }))
+                  }
+                />
+                <Button
+                  size="xs"
+                  loading={proxyBusy === 'quota'}
+                  onClick={() => void saveKeyQuota(quotaDraft[`key:${proxyKey?.id}`] ?? '')}
+                >
+                  Lưu
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={keyProxies.quotaOverride === null}
+                  onClick={() => void saveKeyQuota('')}
+                >
+                  Theo gói
+                </Button>
+              </div>
+            </div>
+
+            <div className="proxy-modal-section">
+              <h4>
+                <BadgeCheck size={14} /> Proxy đã cấp ({keyProxies.assigned.length})
+              </h4>
+              {keyProxies.assigned.length === 0 ? (
+                <p className="muted-note">Key này chưa được cấp proxy nào.</p>
+              ) : (
+                <div className="proxy-pick-list">
+                  {keyProxies.assigned.map((proxy) => (
+                    <div className="proxy-pick-row" key={proxy.id}>
+                      <span className="proxy-pick-main">
+                        <b>{proxy.label || `${proxy.host}:${proxy.port}`}</b>
+                        <span className="muted">
+                          {proxy.protocol} · {proxy.regionCode} · {proxy.status}
+                        </span>
+                      </span>
+                      <Button
+                        size="xs"
+                        variant="danger"
+                        loading={proxyBusy === proxy.id}
+                        onClick={() => void unassignProxy(proxy.id)}
+                      >
+                        Thu hồi
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="proxy-modal-section">
+              <h4>
+                <Network size={14} /> Proxy chưa cấp ({keyProxies.available.length})
+              </h4>
+              <div className="search-box" style={{ marginBottom: 8 }}>
+                <Search size={15} />
+                <input
+                  className="search-input"
+                  placeholder="Tìm theo nhãn, host, khu vực..."
+                  value={proxySearch}
+                  onChange={(e) => setProxySearch(e.target.value)}
+                />
+              </div>
+              {filteredAvailable.length === 0 ? (
+                <p className="muted-note">
+                  Không còn proxy trống. Nhập thêm proxy ở trang <b>Proxy 24/7</b> rồi quay lại cấp cho Key.
+                </p>
+              ) : (
+                <div className="proxy-pick-list">
+                  {filteredAvailable.map((proxy) => (
+                    <div className="proxy-pick-row" key={proxy.id}>
+                      <span className="proxy-pick-main">
+                        <b>{proxy.label || `${proxy.host}:${proxy.port}`}</b>
+                        <span className="muted">
+                          {proxy.protocol} · {proxy.regionCode} · {proxy.status}
+                          {proxy.pingMs !== null ? ` · ${proxy.pingMs}ms` : ''}
+                        </span>
+                      </span>
+                      <Button
+                        size="xs"
+                        variant="secondary"
+                        loading={proxyBusy === proxy.id}
+                        onClick={() => void assignProxy(proxy.id)}
+                      >
+                        Cấp
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Modal bật 2FA */}
       <Modal

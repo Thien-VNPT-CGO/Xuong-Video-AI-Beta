@@ -367,6 +367,23 @@ Ngoài bản web, dự án đóng gói được **app Windows (.exe)** để g�
 - Mất mạng: app vẫn chạy tối đa **72 giờ** kể từ lần đồng bộ cuối, sau đó bắt buộc kết nối lại.
 - Admin khóa Key hoặc reset HWID trên máy chủ → máy khách nhận hiệu lực ở lần heartbeat kế tiếp (60 giây).
 
+### Chính sách theo gói: tài khoản Muse & proxy
+
+| Gói | Tài khoản Muse | Proxy |
+| --- | --- | --- |
+| **Vĩnh Viễn (LIFETIME)** | Admin tạo & quản lý trên Admin Panel, đồng bộ về máy khách (ẩn mật khẩu, chỉ đọc) | Admin cấp theo Key, bảo hành vĩnh viễn |
+| **Trial / 1 tháng / 3 tháng / 1 năm** | Khách tự tạo trong app | Admin cấp theo hạn mức gói; khách gắn vào từng tài khoản |
+
+- Hạn mức proxy mặc định: Trial **1** · 1 tháng **5** · 3 tháng **15** · 1 năm **30** · Vĩnh Viễn **100**.
+  Admin sửa được theo từng gói ở tab **Proxy & Hạn mức**, và ghi đè riêng từng Key.
+- Cấp proxy: bảng Key → nút **Cấp proxy** → chọn proxy trống; thu hồi từng proxy trong cùng hộp thoại.
+- Đồng bộ: proxy/tài khoản admin cấp nằm trong `entitlements` của `/license/activate` và `/license/heartbeat`.
+  Máy khách upsert vào SQLite với `source=ADMIN`; proxy Admin được ưu tiên khi gán cho tài khoản.
+- Thu hồi: admin gỡ proxy hoặc khóa Key → heartbeat kế tiếp máy khách xóa dữ liệu `source=ADMIN`;
+  dữ liệu khách tự tạo (`source=LOCAL`) giữ nguyên.
+- API admin: `GET/PUT /api/v1/license/admin/proxy-quotas`,
+  `GET/POST /api/v1/license/admin/keys/:id/proxies`, `DELETE /api/v1/license/admin/keys/:id/proxies/:proxyId`.
+
 ### Chuẩn bị máy chủ bản quyền
 
 **Máy chủ bản quyền hiện chạy trên VPS Ubuntu** — xem `deploy/vps/README.md`.
@@ -410,7 +427,7 @@ $env:DATABASE_URL='file:./template.db'; npx prisma db push --schema prisma/schem
 npm run desktop:build
 ```
 
-Kết quả: `release\MrThien-XuongVideoAI-Setup-1.0.1.exe`.
+Kết quả: `release\MrThien-XuongVideoAI-Setup-1.1.0.exe`.
 
 Phụ thuộc đóng gói:
 

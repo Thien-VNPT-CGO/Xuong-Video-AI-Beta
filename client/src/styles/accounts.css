@@ -269,6 +269,26 @@
   flex-shrink: 0;
 }
 
+.account-policy-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 13px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffd9bd;
+  background: linear-gradient(110deg, #fff6ec, #fffdf9);
+  color: #8a4a12;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.account-policy-bar svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #ff6a00;
+}
+
 /* -------- Gateway -------- */
 
 .gateway-panel {

@@ -23,6 +23,15 @@ import { initCopilot } from './modules/copilot/copilot.service.js';
 import { startSchedulers, stopSchedulers } from './jobs/scheduler.js';
 import { hasFfmpeg } from './modules/batch/ffmpeg.js';
 
+const APP_VERSION = (() => {
+  try {
+    const pkgPath = new URL('../package.json', import.meta.url);
+    return (JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string }).version ?? '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+})();
+
 const app = Fastify({
   logger: {
     level: config.nodeEnv === 'development' ? 'info' : 'warn',
@@ -123,7 +132,7 @@ app.get('/ws', { websocket: true }, (socket) => {
 app.get('/api/health', async () => ({
   ok: true,
   name: 'Mr. Thiên - Xưởng Video AI',
-  version: '1.0.0',
+  version: APP_VERSION,
   museScriptConfigured: Boolean(config.museScriptEndpoint),
   museVideoConfigured: Boolean(config.museVideoEndpoint),
   copilotBrowserFound: Boolean(config.copilotBrowserPath),

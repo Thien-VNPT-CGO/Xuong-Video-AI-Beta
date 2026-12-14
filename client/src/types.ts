@@ -20,6 +20,36 @@ export interface LicenseView {
   note: string | null;
   lastHeartbeatAt: string | null;
   createdAt: string;
+  /** Chỉ có trong danh sách Admin */
+  proxyQuota?: number | null;
+  proxyCount?: number;
+  effectiveProxyQuota?: number;
+}
+
+export interface PlanProxyQuota {
+  plan: PlanId;
+  name: string;
+  quota: number;
+  isDefault: boolean;
+}
+
+export interface ProxyBrief {
+  id: string;
+  label: string | null;
+  host: string;
+  port: number;
+  protocol: string;
+  regionCode: string;
+  status: string;
+  pingMs: number | null;
+}
+
+export interface KeyProxyResponse {
+  quota: number;
+  quotaOverride: number | null;
+  planQuota: number;
+  assigned: ProxyBrief[];
+  available: ProxyBrief[];
 }
 
 export interface ScenePayload {
@@ -97,6 +127,10 @@ export interface ProxyView {
   password: string | null;
   assignedAccountId: string | null;
   assignedAccountLabel: string | null;
+  source: 'LOCAL' | 'ADMIN';
+  remoteId: string | null;
+  assignedKeyId: string | null;
+  assignedKeyCode: string | null;
   lastCheckedAt: string | null;
   lastRotatedAt: string | null;
   createdAt: string;
@@ -167,6 +201,7 @@ export interface AccountView {
   lastError: string | null;
   inPool: boolean;
   note: string | null;
+  source: 'LOCAL' | 'ADMIN';
   hasCredentials: boolean;
   authMode: 'PASSWORD' | 'OTP' | 'SESSION';
   hasPassword: boolean;
@@ -421,8 +456,8 @@ export const PLANS: PlanDefinition[] = [
     priceLabel: 'Miễn phí',
     priceVnd: 0,
     durationLabel: '3 ngày',
-    quotaLabel: '1 máy · 2 tài khoản Muse',
-    perks: ['1 máy cố định (HWID)', 'Tối đa 1–2 tài khoản Muse', 'Không mở xuất API ngoài'],
+    quotaLabel: '1 máy · 1 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 1 proxy riêng', 'Bạn tự thêm tài khoản Muse', 'Gắn proxy admin vào từng tài khoản'],
     role: 'Liên hệ admin Zalo: 0941 615 312'
   },
   {
@@ -432,8 +467,8 @@ export const PLANS: PlanDefinition[] = [
     priceLabel: '390.000đ',
     priceVnd: 390000,
     durationLabel: '1 tháng',
-    quotaLabel: '1 máy · 5 tài khoản Muse',
-    perks: ['1 máy cố định (HWID)', 'Full tạo kịch bản AI + đa luồng', 'Tối đa 5 tài khoản Muse + Proxy 24/7'],
+    quotaLabel: '1 máy · 5 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 5 proxy', 'Bạn tự thêm tài khoản Muse', 'Gắn proxy admin vào từng tài khoản'],
     role: 'Khách mới muốn trải nghiệm ngắn hạn'
   },
   {
@@ -443,8 +478,8 @@ export const PLANS: PlanDefinition[] = [
     priceLabel: '990.000đ',
     priceVnd: 990000,
     durationLabel: '3 tháng',
-    quotaLabel: '1 máy · 15 tài khoản Muse',
-    perks: ['1 máy cố định (HWID)', 'Tối đa 15 tài khoản Muse', 'Mở chuyển đổi API hàng loạt'],
+    quotaLabel: '1 máy · 15 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 15 proxy', 'Bạn tự thêm tài khoản Muse', 'Mở chuyển đổi API hàng loạt'],
     role: 'Cá nhân xây hệ thống kênh Affiliate / TikTok'
   },
   {
@@ -454,8 +489,8 @@ export const PLANS: PlanDefinition[] = [
     priceLabel: '2.190.000đ',
     priceVnd: 2190000,
     durationLabel: '1 năm',
-    quotaLabel: 'Không giới hạn tài khoản',
-    perks: ['1 máy cố định (HWID)', 'Không giới hạn tài khoản Muse & Proxy', 'Full API nội bộ + chạy hàng loạt đa luồng'],
+    quotaLabel: '1 máy · 30 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 30 proxy', 'Bạn tự thêm tài khoản Muse', 'Full API nội bộ + chạy hàng loạt đa luồng'],
     role: 'Gói mỏ neo làm nổi bật gói Vĩnh Viễn'
   },
   {
@@ -465,11 +500,13 @@ export const PLANS: PlanDefinition[] = [
     priceLabel: '3.000.000đ',
     priceVnd: 3000000,
     durationLabel: 'Trọn đời',
-    quotaLabel: 'Full 100% không giới hạn',
+    quotaLabel: 'Admin cấp tài khoản Muse + proxy · Bảo hành vĩnh viễn',
     highlight: true,
     perks: [
       'Full 100% tính năng không giới hạn',
-      'Không giới hạn tài khoản Muse, Proxy 24/7 & API',
+      'Admin cấp sẵn tài khoản Muse + proxy',
+      'Bạn chỉ việc sử dụng, không tự thiết lập',
+      'Admin bảo hành tài khoản & proxy vĩnh viễn',
       'Cập nhật miễn phí phiên bản mới',
       'Hỗ trợ đổi máy (Reset HWID) 2 lần/năm'
     ],

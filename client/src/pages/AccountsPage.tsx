@@ -43,6 +43,7 @@ import {
 import { useApiData } from '../lib/hooks';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { useAuth } from '../context/AuthContext';
 import type {
   AccountSummary,
   AccountView,
@@ -128,6 +129,7 @@ interface MuseCapabilities {
 export function AccountsPage() {
   const toast = useToast();
   const confirm = useConfirm();
+  const { license } = useAuth();
   const [tab, setTab] = useState<TabId>('accounts');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -202,6 +204,9 @@ export function AccountsPage() {
   }, [accountItems, search]);
 
   const availableProxies = (proxies.data?.items ?? []).filter((p) => !p.assignedAccountId && (p.status === 'LIVE' || p.status === 'SLOW'));
+  const adminProxyCount = (proxies.data?.items ?? []).filter((p) => p.source === 'ADMIN').length;
+  const isLifetimePlan = license?.planType === 'LIFETIME';
+  const hasAdminAccount = accountItems.some((acc) => acc.source === 'ADMIN');
 
   const refreshAll = () => {
     accounts.refresh();
@@ -625,6 +630,24 @@ export function AccountsPage() {
 
         {tab === 'accounts' && (
           <>
+            {license && (
+              <div className="account-policy-bar">
+                <ShieldCheck size={15} />
+                <span>
+                  {isLifetimePlan ? (
+                    <>
+                      Gói <b>Vĩnh Viễn</b>: tài khoản Muse và proxy do <b>Admin quản lý & bảo hành vĩnh viễn</b>. Bạn chỉ
+                      cần đăng nhập Muse để dùng; tài khoản Admin cấp không thể sửa hoặc xóa.
+                    </>
+                  ) : (
+                    <>
+                      Gói <b>{license.planShortName}</b>: Admin đã cấp <b>{adminProxyCount}</b> proxy cho gói của bạn. Hãy
+                      tự thêm tài khoản Muse, sau đó gắn proxy Admin vào từng tài khoản bằng nút “Đổi proxy”.
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
             {accounts.loading && !accounts.data ? (
               <div className="loading-block">
                 <Spinner label="Đang tải kho tài khoản..." />
@@ -661,6 +684,7 @@ export function AccountsPage() {
                           <div>
                             <div className="account-label-row">
                               <span className="account-label">{account.label}</span>
+                              {account.source === 'ADMIN' && <Badge tone="orange">Admin</Badge>}
                               <StatusPill status={account.status} map={ACCOUNT_STATUS} />
                             </div>
                             <span className="account-email">{account.email}</span>
@@ -799,26 +823,34 @@ export function AccountsPage() {
                           >
                             {busy === `${account.id}-rotate` ? <Loader2 size={14} className="spin" /> : <RotateCcw size={14} />}
                           </button>
-                          <button
-                            className="icon-btn"
-                            title="Sửa tài khoản"
-                            onClick={() => {
-                              setEditAccount(account);
-                              setDraft({
-                                label: account.label,
-                                email: account.email,
-                                authMode: account.authMode === 'OTP' ? 'OTP' : 'PASSWORD',
-                                password: '',
-                                note: account.note ?? '',
-                                dailyLimit: account.dailyLimit
-                              });
-                            }}
-                          >
-                            <ShieldCheck size={14} />
-                          </button>
-                          <button className="icon-btn danger" title="Xóa tài khoản" onClick={() => void removeAccount(account)}>
-                            <Trash2 size={14} />
-                          </button>
+                          {account.source !== 'ADMIN' && (
+                            <>
+                              <button
+                                className="icon-btn"
+                                title="Sửa tài khoản"
+                                onClick={() => {
+                                  setEditAccount(account);
+                                  setDraft({
+                                    label: account.label,
+                                    email: account.email,
+                                    authMode: account.authMode === 'OTP' ? 'OTP' : 'PASSWORD',
+                                    password: '',
+                                    note: account.note ?? '',
+                                    dailyLimit: account.dailyLimit
+                                  });
+                                }}
+                              >
+                                <ShieldCheck size={14} />
+                              </button>
+                              <button
+                                className="icon-btn danger"
+                                title="Xóa tài khoản"
+                                onClick={() => void removeAccount(account)}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </article>

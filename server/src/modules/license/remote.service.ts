@@ -3,6 +3,7 @@ import { config } from '../../config.js';
 import { prisma } from '../../db.js';
 import { AppError, notFound } from '../../lib/http.js';
 import type { LicenseView } from './license.service.js';
+import type { Entitlements } from './entitlements.service.js';
 
 /** Khi máy chủ bản quyền không truy cập được, app vẫn chạy trong khoảng này. */
 const OFFLINE_GRACE_MS = 72 * 3_600_000;
@@ -12,6 +13,7 @@ export interface RemoteActivateResult {
   token: string;
   license: LicenseView;
   serverTime: string;
+  entitlements?: Entitlements | null;
 }
 
 export interface RemoteHeartbeatResult {
@@ -21,6 +23,7 @@ export interface RemoteHeartbeatResult {
   isLifetime: boolean;
   status: string;
   serverTime: string;
+  entitlements?: Entitlements | null;
 }
 
 export function licenseServerUrl(): string {
@@ -149,6 +152,8 @@ export async function remoteActivate(input: unknown): Promise<RemoteActivateResu
   await mirrorLicense(payload.license);
   await writeSetting('license.remoteToken', payload.token);
   await writeSetting('license.lastSyncAt', new Date().toISOString());
+  const { applyEntitlements } = await import('./entitlements.service.js');
+  await applyEntitlements(payload.entitlements);
   return payload;
 }
 
@@ -169,6 +174,8 @@ export async function remoteHeartbeat(hwid: string): Promise<RemoteHeartbeatResu
     }
     await mirrorLicense(payload.license);
     await writeSetting('license.lastSyncAt', new Date().toISOString());
+    const { applyEntitlements } = await import('./entitlements.service.js');
+    await applyEntitlements(payload.entitlements);
     return payload;
   } catch (error) {
     // Máy chủ trung tâm từ chối dứt khoát (hết hạn / bị khóa / sai máy) → dừng ngay.
@@ -178,6 +185,9 @@ export async function remoteHeartbeat(hwid: string): Promise<RemoteHeartbeatResu
           where: { boundHwid: hwid },
           data: { status: error.code === 'LICENSE_REVOKED' ? 'REVOKED' : 'EXPIRED' }
         });
+        // Key mất hiệu lực → gỡ proxy/tài khoản admin cấp khỏi máy khách.
+        const { clearEntitlements } = await import('./entitlements.service.js');
+        await clearEntitlements();
       }
       throw error;
     }

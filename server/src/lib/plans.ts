@@ -27,8 +27,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceLabel: 'Miễn phí',
     durationDays: 3,
     durationLabel: '3 ngày',
-    quotaLabel: '1 máy · 2 tài khoản Muse',
-    perks: ['1 máy cố định (HWID)', 'Tối đa 1–2 tài khoản Muse', 'Không mở xuất API ngoài'],
+    quotaLabel: '1 máy · 1 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 1 proxy riêng', 'Bạn tự thêm tài khoản Muse', 'Gắn proxy admin vào từng tài khoản'],
     role: 'Liên hệ admin Zalo: 0941 615 312'
   },
   MONTH_1: {
@@ -40,8 +40,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceLabel: '390.000đ',
     durationDays: 30,
     durationLabel: '1 tháng',
-    quotaLabel: '1 máy · 5 tài khoản Muse',
-    perks: ['1 máy cố định (HWID)', 'Full tạo kịch bản AI + đa luồng', 'Tối đa 5 tài khoản Muse + Proxy 24/7'],
+    quotaLabel: '1 máy · 5 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 5 proxy', 'Bạn tự thêm tài khoản Muse', 'Gắn proxy admin vào từng tài khoản'],
     role: 'Khách mới muốn trải nghiệm ngắn hạn'
   },
   MONTH_3: {
@@ -53,8 +53,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceLabel: '990.000đ',
     durationDays: 90,
     durationLabel: '3 tháng',
-    quotaLabel: '1 máy · 15 tài khoản Muse',
-    perks: ['1 máy cố định (HWID)', 'Tối đa 15 tài khoản Muse', 'Mở chuyển đổi API hàng loạt'],
+    quotaLabel: '1 máy · 15 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 15 proxy', 'Bạn tự thêm tài khoản Muse', 'Mở chuyển đổi API hàng loạt'],
     role: 'Cá nhân xây hệ thống kênh Affiliate / TikTok'
   },
   YEAR_1: {
@@ -66,8 +66,8 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceLabel: '2.190.000đ',
     durationDays: 365,
     durationLabel: '1 năm',
-    quotaLabel: 'Không giới hạn tài khoản',
-    perks: ['1 máy cố định (HWID)', 'Không giới hạn tài khoản Muse & Proxy', 'Full API nội bộ + chạy hàng loạt'],
+    quotaLabel: '1 máy · 30 proxy admin cấp',
+    perks: ['1 máy cố định (HWID)', 'Admin cấp 30 proxy', 'Bạn tự thêm tài khoản Muse', 'Full API nội bộ + chạy hàng loạt'],
     role: 'Gói mỏ neo làm nổi bật gói Vĩnh Viễn'
   },
   LIFETIME: {
@@ -79,11 +79,13 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceLabel: '3.000.000đ',
     durationDays: null,
     durationLabel: 'Trọn đời',
-    quotaLabel: 'Full 100% không giới hạn',
+    quotaLabel: 'Admin cấp tài khoản Muse + proxy · Bảo hành vĩnh viễn',
     highlight: true,
     perks: [
       'Full 100% tính năng không giới hạn',
-      'Không giới hạn tài khoản Muse, Proxy 24/7 & API',
+      'Admin cấp sẵn tài khoản Muse + proxy',
+      'Bạn chỉ việc sử dụng, không tự thiết lập',
+      'Admin bảo hành tài khoản & proxy vĩnh viễn',
       'Cập nhật miễn phí phiên bản mới',
       'Hỗ trợ đổi máy (Reset HWID) 2 lần/năm'
     ],

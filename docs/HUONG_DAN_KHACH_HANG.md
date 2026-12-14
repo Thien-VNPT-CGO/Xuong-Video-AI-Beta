@@ -1,10 +1,10 @@
 # Hướng dẫn cài đặt & kích hoạt
 
-**Mr. Thiên – Xưởng Video AI** · Bản Windows 1.0.1
+**Mr. Thiên – Xưởng Video AI** · Bản Windows 1.1.0
 
 ## 1. Cài đặt
 
-1. Chạy file `MrThien-XuongVideoAI-Setup-1.0.1.exe`.
+1. Chạy file `MrThien-XuongVideoAI-Setup-1.1.0.exe`.
 2. Windows sẽ hiện cảnh báo **Windows protected your PC** (do bản cài chưa mua chứng chỉ số):
    bấm **More info** → **Run anyway**.
 3. Chọn thư mục cài → **Install** → **Finish**.
@@ -23,7 +23,26 @@
 
 Màn hình chính hiển thị: gói đang dùng, số ngày còn lại, thời gian hoạt động.
 
-## 3. Lần đầu sử dụng Muse AI
+## 3. Tài khoản Muse & Proxy theo gói
+
+### Gói Vĩnh Viễn (VIP Lifetime)
+
+- Admin cấp sẵn **tài khoản Muse** và **proxy**, bảo hành vĩnh viễn.
+- Tài khoản hiện trong mục **Tài khoản Muse** với nhãn **Admin**; mật khẩu được ẩn.
+  Bạn chỉ cần bấm **Đăng nhập Muse** để dùng, không tự thêm hay sửa tài khoản.
+- Khi cần thay/đổi tài khoản hoặc proxy, liên hệ admin.
+
+### Các gói còn lại (Trial, 1 tháng, 3 tháng, 1 năm)
+
+- Admin cấp **proxy** cho gói của bạn (số lượng theo gói, admin có thể tùy chỉnh riêng).
+- Bạn tự tạo tài khoản Muse và thêm vào mục **Tài khoản Muse**.
+- Proxy Admin cấp có nhãn **Admin** ở trang **Proxy 24/7**. Gắn proxy vào từng tài khoản
+  bằng nút **Đổi proxy** (hoặc **Gán cho tài khoản**).
+- App tự ưu tiên proxy Admin khi gán/đổi proxy cho tài khoản.
+- Khi Key hết hạn hoặc bị khóa, proxy Admin cấp sẽ tự thu hồi khỏi máy;
+  tài khoản Muse bạn tự thêm vẫn giữ nguyên.
+
+## 4. Lần đầu sử dụng Muse AI
 
 1. Vào **Tài khoản Muse** → **Đăng nhập Muse** (đăng nhập thủ công trong cửa sổ trình duyệt của app).
 2. Vào **Muse Copilot** → tạo kịch bản, mở Muse, nhập clip, ghép và tải video.
@@ -32,7 +51,7 @@ Màn hình chính hiển thị: gói đang dùng, số ngày còn lại, thời 
 > App **không** tự đăng nhập Muse thay bạn và **không** dùng chế độ ẩn danh.
 > Trình duyệt luôn hiển thị để bạn kiểm soát.
 
-## 4. Sự cố thường gặp
+## 5. Sự cố thường gặp
 
 | Hiện tượng | Cách xử lý |
 | --- | --- |
@@ -43,7 +62,7 @@ Màn hình chính hiển thị: gói đang dùng, số ngày còn lại, thời 
 | `LICENSE_RECHECK_REQUIRED` | Quá 72 giờ không kết nối được máy chủ — mở mạng rồi mở lại app |
 | Kịch bản báo `503 MUSE_SCRIPT_NOT_CONFIGURED` | Chưa cấu hình Muse API — liên hệ admin |
 
-## 5. Hỗ trợ
+## 6. Hỗ trợ
 
 - Zalo: **0941 615 312**
 - Khi liên hệ, gửi kèm: **License Key**, **HWID** (hiện ở màn hình Kích hoạt), ảnh chụp lỗi.

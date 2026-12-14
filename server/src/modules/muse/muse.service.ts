@@ -5,6 +5,7 @@ import { decryptSecret, encryptSecret, generateGatewayKey, sha256 } from '../../
 import { realtime } from '../../lib/realtime.js';
 import { assignCleanProxy, getRotationConfig, rotateAccountProxy, testProxy } from '../proxy/proxy.service.js';
 import { absoluteUrl } from '../batch/batch.service.js';
+import { isClientLicenseMode } from '../license/remote.service.js';
 import {
   hasStoredPassword,
   isSessionActive,
@@ -31,6 +32,13 @@ interface AccountWithProxy extends MuseAccount {
   proxy: ProxyNode | null;
 }
 
+/** Tài khoản admin cấp cho gói Vĩnh Viễn: khách chỉ dùng, không sửa/xóa. */
+function assertAccountEditable(account: MuseAccount): void {
+  if (isClientLicenseMode() && account.source === 'ADMIN') {
+    throw new AppError(409, 'Tài khoản do Admin quản lý — không thể sửa hoặc xóa.', 'ACCOUNT_MANAGED');
+  }
+}
+
 export interface AccountView {
   id: string;
   label: string;
@@ -45,6 +53,8 @@ export interface AccountView {
   lastError: string | null;
   inPool: boolean;
   note: string | null;
+  /** LOCAL = khách tự thêm · ADMIN = admin cấp (chỉ đọc trên máy khách) */
+  source: string;
   hasCredentials: boolean;
   authMode: 'PASSWORD' | 'OTP' | 'SESSION';
   hasPassword: boolean;
@@ -82,6 +92,7 @@ export function accountView(account: AccountWithProxy): AccountView {
     lastError: account.lastError,
     inPool: account.inPool,
     note: account.note,
+    source: account.source,
     hasCredentials: Boolean(account.credentialsEncrypted),
     authMode: normalizeAuthMode(account.authMode),
     hasPassword: hasStoredPassword(account),
@@ -202,7 +213,9 @@ export async function createAccount(input: {
       note: input.note?.trim() || null,
       dailyLimit: Math.max(1, Math.min(1000, Math.round(Number(input.dailyLimit) || 100))),
       status: 'OFFLINE',
-      successRate: 100
+      successRate: 100,
+      // Máy chủ bản quyền: tài khoản admin tạo được cấp cho gói Vĩnh Viễn.
+      source: isClientLicenseMode() ? 'LOCAL' : 'ADMIN'
     }
   });
 
@@ -349,7 +362,8 @@ export async function bulkImportAccounts(input: {
           note: row.note ?? null,
           dailyLimit: input.defaultDailyLimit ?? 100,
           status: 'OFFLINE',
-          successRate: 100
+          successRate: 100,
+          source: isClientLicenseMode() ? 'LOCAL' : 'ADMIN'
         }
       });
       await ensureProxyForNewAccount(account.id);
@@ -386,6 +400,7 @@ export async function updateAccount(
   }
 ) {
   const account = await getAccount(id);
+  assertAccountEditable(account);
   const data: Record<string, unknown> = {};
   let authChanged = false;
   if (typeof input.label === 'string' && input.label.trim()) data.label = input.label.trim();
@@ -552,7 +567,8 @@ export async function rotateProxyForAccount(id: string) {
 }
 
 export async function deleteAccount(id: string) {
-  await getAccount(id);
+  const account = await getAccount(id);
+  assertAccountEditable(account);
   await prisma.proxyNode.updateMany({ where: { assignedAccountId: id }, data: { assignedAccountId: null } });
   await prisma.museAccount.delete({ where: { id } });
   realtime.broadcast('account:deleted', { id });

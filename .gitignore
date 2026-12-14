@@ -49,3 +49,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Secrets (VPS 2FA, admin codes)
+.secrets/

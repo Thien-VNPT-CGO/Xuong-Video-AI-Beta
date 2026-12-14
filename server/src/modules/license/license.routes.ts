@@ -23,8 +23,22 @@ import {
   verifyTwoFactor
 } from './admin2fa.service.js';
 import { isClientLicenseMode, remoteActivate, remoteHeartbeat } from './remote.service.js';
+import {
+  buildEntitlements,
+  PLAN_PROXY_QUOTA,
+  planProxyQuota,
+  resolveProxyQuota
+} from './entitlements.service.js';
+import {
+  deleteProxy,
+  healthCheckAll,
+  importProxies,
+  listProxies,
+  proxyStats
+} from '../proxy/proxy.service.js';
+import { createAccount, deleteAccount, listAccounts, updateAccount } from '../muse/muse.service.js';
 import { config, desktopMode } from '../../config.js';
-import { PLANS } from '../../lib/plans.js';
+import { PLANS, PLAN_IDS, type PlanId } from '../../lib/plans.js';
 import { hardwareHwid } from '../../lib/machine.js';
 
 function safeEqual(a: string, b: string): boolean {
@@ -78,7 +92,11 @@ export async function licenseRoutes(app: FastifyInstance) {
 
   // ── Public: kích hoạt key ──
   app.post('/activate', async (req) => {
-    if (!clientMode) return activateLicense(req.body);
+    if (!clientMode) {
+      const result = await activateLicense(req.body);
+      const key = await prisma.licenseKey.findFirst({ where: { keyCode: result.license.keyCode } });
+      return { ...result, entitlements: key ? await buildEntitlements(key) : null };
+    }
 
     const body = (req.body ?? {}) as { hwid?: string; keyCode?: string };
     const result = await remoteActivate(req.body);
@@ -111,7 +129,15 @@ export async function licenseRoutes(app: FastifyInstance) {
       };
     }
 
-    return heartbeatLicense(key, body.hwid);
+    const result = await heartbeatLicense(key, body.hwid);
+    return { ...result, entitlements: await buildEntitlements(key) };
+  });
+
+  // ── Proxy/tài khoản admin cấp cho Key hiện tại ──
+  app.get('/entitlements', async (req) => {
+    const key = await resolveLicense(req);
+    if (clientMode) return { ...(await buildEntitlements(key)), local: true };
+    return buildEntitlements(key);
   });
 
   app.get('/me', async (req) => {
@@ -218,6 +244,107 @@ export async function licenseRoutes(app: FastifyInstance) {
     return resetHwid(id);
   });
 
+  // ── Hạn mức proxy mặc định theo gói ──
+  app.get('/admin/proxy-quotas', async (req) => {
+    await requireAdmin(req);
+    const rows = await prisma.appSetting.findMany({ where: { key: { startsWith: 'plan.proxyQuota.' } } });
+    const overrides = new Map(rows.map((row) => [row.key.replace('plan.proxyQuota.', ''), Number(row.value)]));
+    return {
+      plans: PLAN_IDS.map((id) => ({
+        plan: id,
+        name: PLANS[id].shortName,
+        quota: overrides.has(id) ? overrides.get(id) : PLAN_PROXY_QUOTA[id],
+        isDefault: !overrides.has(id)
+      }))
+    };
+  });
+
+  app.put('/admin/proxy-quotas', async (req) => {
+    await requireAdmin(req);
+    const body = (req.body ?? {}) as { plan?: string; quota?: number | null };
+    const plan = String(body.plan ?? '');
+    if (!PLAN_IDS.includes(plan as PlanId)) {
+      throw Object.assign(new Error('Gói không hợp lệ.'), { statusCode: 400, code: 'INVALID_PLAN' });
+    }
+    const settingKey = `plan.proxyQuota.${plan}`;
+    if (body.quota === null || body.quota === undefined) {
+      await prisma.appSetting.deleteMany({ where: { key: settingKey } });
+    } else {
+      const quota = Math.max(0, Math.min(1000, Math.floor(Number(body.quota))));
+      await prisma.appSetting.upsert({
+        where: { key: settingKey },
+        update: { value: String(quota) },
+        create: { key: settingKey, value: String(quota) }
+      });
+    }
+    return { plan, quota: await planProxyQuota(plan) };
+  });
+
+  // ── Cấp proxy cho từng Key ──
+  app.get('/admin/keys/:id/proxies', async (req) => {
+    await requireAdmin(req);
+    const { id } = req.params as { id: string };
+    const key = await prisma.licenseKey.findUnique({ where: { id } });
+    if (!key) throw Object.assign(new Error('Không tìm thấy Key.'), { statusCode: 404, code: 'NOT_FOUND' });
+    const [assigned, available] = await Promise.all([
+      prisma.proxyNode.findMany({ where: { assignedKeyId: key.id }, orderBy: { createdAt: 'asc' } }),
+      prisma.proxyNode.findMany({ where: { assignedKeyId: null }, orderBy: { createdAt: 'desc' }, take: 300 })
+    ]);
+    const brief = (node: (typeof assigned)[number]) => ({
+      id: node.id,
+      label: node.label,
+      host: node.host,
+      port: node.port,
+      protocol: node.protocol,
+      regionCode: node.regionCode,
+      status: node.status,
+      pingMs: node.pingMs
+    });
+    return {
+      quota: await resolveProxyQuota(key),
+      quotaOverride: key.proxyQuota,
+      planQuota: await planProxyQuota(key.planType),
+      assigned: assigned.map(brief),
+      available: available.map(brief)
+    };
+  });
+
+  app.post('/admin/keys/:id/proxies', async (req) => {
+    await requireAdmin(req);
+    const { id } = req.params as { id: string };
+    const body = (req.body ?? {}) as { proxyId?: string };
+    if (!body.proxyId) {
+      throw Object.assign(new Error('Thiếu proxyId.'), { statusCode: 400, code: 'BAD_REQUEST' });
+    }
+    const [key, proxy] = await Promise.all([
+      prisma.licenseKey.findUnique({ where: { id } }),
+      prisma.proxyNode.findUnique({ where: { id: body.proxyId } })
+    ]);
+    if (!key) throw Object.assign(new Error('Không tìm thấy Key.'), { statusCode: 404, code: 'NOT_FOUND' });
+    if (!proxy) throw Object.assign(new Error('Không tìm thấy proxy.'), { statusCode: 404, code: 'NOT_FOUND' });
+    if (proxy.assignedKeyId && proxy.assignedKeyId !== key.id) {
+      throw Object.assign(new Error('Proxy đang cấp cho Key khác.'), { statusCode: 409, code: 'PROXY_IN_USE' });
+    }
+    const quota = await resolveProxyQuota(key);
+    const count = await prisma.proxyNode.count({ where: { assignedKeyId: key.id } });
+    if (proxy.assignedKeyId !== key.id && count >= quota) {
+      throw Object.assign(new Error(`Key này chỉ được cấp tối đa ${quota} proxy. Tăng hạn mức rồi thử lại.`), {
+        statusCode: 409,
+        code: 'PROXY_QUOTA_EXCEEDED'
+      });
+    }
+    await prisma.proxyNode.update({ where: { id: proxy.id }, data: { assignedKeyId: key.id } });
+    return { ok: true, quota, assignedCount: proxy.assignedKeyId === key.id ? count : count + 1 };
+  });
+
+  app.delete('/admin/keys/:id/proxies/:proxyId', async (req) => {
+    await requireAdmin(req);
+    const { id, proxyId } = req.params as { id: string; proxyId: string };
+    await prisma.proxyNode.updateMany({ where: { id: proxyId, assignedKeyId: id }, data: { assignedKeyId: null } });
+    return { ok: true };
+  });
+
+
   app.patch('/admin/keys/:id', async (req) => {
     await requireAdmin(req);
     const { id } = req.params as { id: string };
@@ -258,5 +385,69 @@ export async function licenseRoutes(app: FastifyInstance) {
       create: { key: body.key, value: body.value ?? '' }
     });
     return row;
+  });
+
+  // ── Admin: kho proxy của máy chủ bản quyền ──
+  app.get('/admin/proxies', async (req) => {
+    await requireAdmin(req);
+    const [items, stats] = await Promise.all([listProxies(), proxyStats()]);
+    return { items, stats };
+  });
+
+  app.post('/admin/proxies/import', async (req) => {
+    await requireAdmin(req);
+    const body = (req.body ?? {}) as { text?: string; region?: string; protocol?: string };
+    return importProxies({ text: body.text ?? '', region: body.region, protocol: body.protocol });
+  });
+
+  app.post('/admin/proxies/health-check', async (req) => {
+    await requireAdmin(req);
+    return healthCheckAll();
+  });
+
+  app.delete('/admin/proxies/:id', async (req) => {
+    await requireAdmin(req);
+    const { id } = req.params as { id: string };
+    return deleteProxy(id);
+  });
+
+  // ── Admin: tài khoản Muse cấp cho gói Vĩnh Viễn ──
+  app.get('/admin/accounts', async (req) => {
+    await requireAdmin(req);
+    return { items: await listAccounts() };
+  });
+
+  app.post('/admin/accounts', async (req) => {
+    await requireAdmin(req);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    return createAccount({
+      label: typeof body.label === 'string' ? body.label : undefined,
+      email: String(body.email ?? ''),
+      authMode: typeof body.authMode === 'string' ? body.authMode : undefined,
+      password: typeof body.password === 'string' ? body.password : undefined,
+      credentials: typeof body.credentials === 'string' ? body.credentials : undefined,
+      note: typeof body.note === 'string' ? body.note : undefined,
+      dailyLimit: typeof body.dailyLimit === 'number' ? body.dailyLimit : undefined
+    });
+  });
+
+  app.patch('/admin/accounts/:id', async (req) => {
+    await requireAdmin(req);
+    const { id } = req.params as { id: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    return updateAccount(id, {
+      label: typeof body.label === 'string' ? body.label : undefined,
+      note: typeof body.note === 'string' ? body.note : undefined,
+      dailyLimit: typeof body.dailyLimit === 'number' ? body.dailyLimit : undefined,
+      authMode: typeof body.authMode === 'string' ? body.authMode : undefined,
+      password: typeof body.password === 'string' ? body.password : undefined,
+      credentials: typeof body.credentials === 'string' ? body.credentials : undefined
+    });
+  });
+
+  app.delete('/admin/accounts/:id', async (req) => {
+    await requireAdmin(req);
+    const { id } = req.params as { id: string };
+    return deleteAccount(id);
   });
 }

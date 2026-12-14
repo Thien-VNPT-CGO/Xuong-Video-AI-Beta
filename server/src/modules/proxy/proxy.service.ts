@@ -1,4 +1,5 @@
 import type { MuseAccount, ProxyNode } from '@prisma/client';
+import { config } from '../../config.js';
 import { prisma } from '../../db.js';
 import { AppError, badRequest, notFound } from '../../lib/http.js';
 import { decryptSecret, encryptSecret } from '../../lib/crypto.js';
@@ -23,6 +24,11 @@ export interface ProxyView {
   password: string | null;
   assignedAccountId: string | null;
   assignedAccountLabel: string | null;
+  /** LOCAL = khách tự nhập · ADMIN = admin cấp (chỉ đọc trên máy khách) */
+  source: string;
+  remoteId: string | null;
+  assignedKeyId: string | null;
+  assignedKeyCode: string | null;
   lastCheckedAt: string | null;
   lastRotatedAt: string | null;
   createdAt: string;
@@ -44,7 +50,10 @@ export interface RotationConfigView {
   updatedAt: string;
 }
 
-type ProxyWithAccount = ProxyNode & { assignedAccount?: MuseAccount | null };
+type ProxyWithAccount = ProxyNode & {
+  assignedAccount?: MuseAccount | null;
+  assignedKey?: { keyCode: string } | null;
+};
 
 // ── Engine state ──
 let lastIntervalRotationAt = Date.now();
@@ -159,6 +168,10 @@ export function proxyView(node: ProxyWithAccount): ProxyView {
     password: node.passwordEncrypted ? decryptSecret(node.passwordEncrypted) : null,
     assignedAccountId: node.assignedAccountId,
     assignedAccountLabel: node.assignedAccount?.label ?? null,
+    source: node.source,
+    remoteId: node.remoteId,
+    assignedKeyId: node.assignedKeyId,
+    assignedKeyCode: node.assignedKey?.keyCode ?? null,
     lastCheckedAt: node.lastCheckedAt?.toISOString() ?? null,
     lastRotatedAt: node.lastRotatedAt?.toISOString() ?? null,
     createdAt: node.createdAt.toISOString()
@@ -167,7 +180,7 @@ export function proxyView(node: ProxyWithAccount): ProxyView {
 
 export async function listProxies(): Promise<ProxyView[]> {
   const rows = await prisma.proxyNode.findMany({
-    include: { assignedAccount: true }
+    include: { assignedAccount: true, assignedKey: { select: { keyCode: true } } }
   });
   return sortHealthyFirst(rows).map(proxyView);
 }
@@ -341,6 +354,9 @@ export async function testProxy(id: string, options: { silent?: boolean } = {}) 
 
 export async function deleteProxy(id: string) {
   const node = await getProxy(id);
+  if (node.source === 'ADMIN') {
+    throw new AppError(409, 'Proxy do Admin cấp — không thể xóa trên máy khách.', 'PROXY_MANAGED');
+  }
   await prisma.proxyRotationLog.create({
     data: {
       proxyId: null,
@@ -365,12 +381,18 @@ interface RotateOptions {
 async function pickCleanProxy(regionPreference: string[]): Promise<ProxyNode | null> {
   const cfg = await getRotationConfig();
   const allowed = allowedRegionList(cfg.allowedRegions);
+  // Máy khách: ưu tiên proxy Admin cấp cho gói trước proxy khách tự nhập.
+  const preferAdmin =
+    Boolean(config.licenseServerUrl) &&
+    (await prisma.proxyNode.count({ where: { source: 'ADMIN', assignedAccountId: null } })) > 0;
+  const sourceWhere = preferAdmin ? { source: 'ADMIN' } : {};
 
   // Ưu tiên vùng mong muốn
   for (const region of regionPreference) {
     if (!allowed.includes(region)) continue;
     const found = await prisma.proxyNode.findFirst({
       where: {
+        ...sourceWhere,
         assignedAccountId: null,
         regionCode: region,
         status: 'LIVE',
@@ -380,7 +402,7 @@ async function pickCleanProxy(regionPreference: string[]): Promise<ProxyNode | n
     });
     if (found) return found;
     const anyPing = await prisma.proxyNode.findFirst({
-      where: { assignedAccountId: null, regionCode: region, status: 'LIVE' },
+      where: { ...sourceWhere, assignedAccountId: null, regionCode: region, status: 'LIVE' },
       orderBy: { createdAt: 'asc' }
     });
     if (anyPing) return anyPing;
@@ -388,7 +410,7 @@ async function pickCleanProxy(regionPreference: string[]): Promise<ProxyNode | n
 
   // Bất kỳ vùng được phép
   return prisma.proxyNode.findFirst({
-    where: { assignedAccountId: null, regionCode: { in: allowed }, status: 'LIVE' },
+    where: { ...sourceWhere, assignedAccountId: null, regionCode: { in: allowed }, status: 'LIVE' },
     orderBy: { pingMs: 'asc' }
   });
 }

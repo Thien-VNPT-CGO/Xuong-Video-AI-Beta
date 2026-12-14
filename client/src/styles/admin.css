@@ -85,7 +85,7 @@
 
 .key-table-row {
   display: grid;
-  grid-template-columns: minmax(210px, 1.5fr) 140px 128px minmax(130px, 1fr) 140px 52px 178px;
+  grid-template-columns: minmax(200px, 1.5fr) 128px 122px minmax(120px, 1fr) 132px 86px 52px 178px;
   gap: 8px;
   align-items: center;
   padding: 8px 11px;
@@ -180,6 +180,34 @@
   font-size: 10.5px;
   color: var(--muted);
   text-align: center;
+}
+
+.key-cell-proxy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--ink-2);
+}
+
+.key-cell-proxy .proxy-count {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.key-cell-proxy .proxy-bar {
+  height: 3px;
+  border-radius: 99px;
+  background: #f1e7dc;
+  overflow: hidden;
+}
+
+.key-cell-proxy .proxy-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ff6a00, #ff8c1a);
 }
 
 .key-cell-actions {
@@ -510,4 +538,130 @@
   height: 30px;
   font-size: 11.5px;
   padding: 0 10px;
+}
+
+/* -------- Proxy quotas & per-key allocation -------- */
+
+.quota-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.quota-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 76px auto auto;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fffcf9;
+}
+
+.quota-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.quota-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.quota-input:focus {
+  outline: none;
+  border-color: #ffb27a;
+  box-shadow: 0 0 0 3px rgba(255, 106, 0, 0.1);
+}
+
+.quota-override {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px dashed #ffd0a8;
+  border-radius: 10px;
+  background: #fff8f1;
+  font-size: 11.5px;
+}
+
+.quota-override-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quota-override-actions .quota-input {
+  width: 64px;
+}
+
+.key-proxy-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.proxy-modal-section h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.proxy-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.proxy-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.proxy-pick-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.proxy-pick-main b {
+  font-size: 11px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proxy-pick-main .muted {
+  font-size: 9.5px;
+  color: var(--muted);
 }

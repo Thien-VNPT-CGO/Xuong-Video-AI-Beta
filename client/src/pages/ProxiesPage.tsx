@@ -690,7 +690,12 @@ export function ProxiesPage() {
                   <span className="proxy-cell-main">
                     <span className={`proxy-status-dot status-${proxy.status.toLowerCase()}`} />
                     <span className="proxy-cell-text">
-                      <strong>{proxy.label ?? `${proxy.host}:${proxy.port}`}</strong>
+                      <strong>
+                        {proxy.label ?? `${proxy.host}:${proxy.port}`}
+                        {proxy.source === 'ADMIN' && (
+                          <Badge tone="orange">Admin</Badge>
+                        )}
+                      </strong>
                       <span>
                         {proxy.protocol} · {proxy.host}:{proxy.port}
                         {proxy.hasAuth ? ' · có auth' : ''}
@@ -760,9 +765,11 @@ export function ProxiesPage() {
                     >
                       <Link2 size={14} />
                     </button>
-                    <button className="icon-btn danger" title="Xóa proxy" onClick={() => void remove(proxy)}>
-                      <Trash2 size={14} />
-                    </button>
+                    {proxy.source !== 'ADMIN' && (
+                      <button className="icon-btn danger" title="Xóa proxy" onClick={() => void remove(proxy)}>
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </span>
                 </div>
               );
